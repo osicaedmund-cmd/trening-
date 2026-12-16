@@ -1156,6 +1156,75 @@
       </div>
 
       <div class="card">
+        <div class="card-title"><span>🔢 Automatyczne liczenie powtórzeń (Kamera)</span></div>
+        <div class="row">
+          <div class="label-group">
+            <span class="label-main">Włącz licznik powtórzeń z kamery</span>
+            <span class="label-sub">Zlicza cykle ruchu w trybie na powtórzenia (100% offline)</span>
+          </div>
+          <label class="switch">
+            <input type="checkbox" id="s-rep-counter-enabled" onchange="onRepCounterSettingChange()" />
+            <span class="slider"></span>
+          </label>
+        </div>
+
+        <div id="s-rep-counter-opts" style="display:none;">
+          <div class="row">
+            <div class="label-group">
+              <span class="label-main">Kamera do liczenia</span>
+              <span class="label-sub">Skieruj na gryf, hantle lub klatkę piersiową</span>
+            </div>
+            <select id="s-rep-counter-cam" style="width:130px;" onchange="onRepCameraChange()">
+              <option value="user">Przednia</option>
+              <option value="environment">Tylna</option>
+            </select>
+          </div>
+
+          <div class="row">
+            <div class="label-group">
+              <span class="label-main">Czułość licznika</span>
+              <span class="label-sub">Wyższa = łapie mniejszy zakres ruchu</span>
+            </div>
+            <select id="s-rep-counter-sens" style="width:120px;" onchange="updateSettingsFromUI()">
+              <option value="low">Niska</option>
+              <option value="medium">Średnia</option>
+              <option value="high">Wysoka</option>
+            </select>
+          </div>
+
+          <div class="row">
+            <div class="label-group">
+              <span class="label-main">Min. odstęp między powt.</span>
+              <span class="label-sub">Zapobiega podwójnemu liczeniu ruchu góra/dół</span>
+            </div>
+            <div class="stepper">
+              <button onclick="adjSetting('repCounterCooldown', -0.1)">−</button>
+              <span class="val" id="s-rep-cd-val">1.1 s</span>
+              <button onclick="adjSetting('repCounterCooldown', 0.1)">+</button>
+            </div>
+          </div>
+
+          <div class="row">
+            <div class="label-group">
+              <span class="label-main">Czytaj powtórzenia na głos</span>
+              <span class="label-sub">Lektor mówi „1, 2, 3...” przy każdym powtórzeniu</span>
+            </div>
+            <label class="switch">
+              <input type="checkbox" id="s-rep-counter-voice" onchange="updateSettingsFromUI()" />
+              <span class="slider"></span>
+            </label>
+          </div>
+
+          <div class="btn-row" style="margin-top:12px;">
+            <button class="btn btn-blue btn-sm" id="btn-test-rep" onclick="testRepCounter()">🧪 Testuj licznik powtórzeń</button>
+            <button class="btn btn-sm" id="btn-stop-rep-test" style="display:none;" onclick="stopRepCounterTest()">⏹ Zatrzymaj test</button>
+          </div>
+          <div class="wave-meter-wrap" id="rep-meter-wrap"><div class="wave-meter-bar" id="rep-meter-bar"></div></div>
+        </div>
+        <div class="status-box" id="rep-counter-status">Włącz tę opcję, aby aplikacja sama zliczała powtórzenia z kamery i wpisywała je do serii (w każdej chwili możesz je też poprawić przyciskami +/−).</div>
+      </div>
+
+      <div class="card">
         <div class="card-title"><span>💾 Dane aplikacji (Kopia i Import)</span></div>
         <div class="muted" style="margin-bottom:10px;">Możesz zapisać kopię wszystkich danych (JSON) lub zaimportować wcześniej zapisaną historię z pliku JSON albo CSV.</div>
         <div class="btn-row">
@@ -1230,9 +1299,14 @@
         <div class="next-up" id="t-next-up">Następnie: ...</div>
       </div>
 
-      <!-- Hands-free active indicator -->
-      <div id="t-hf-badge" style="display:none;text-align:center;">
-        <span class="hf-pill"><span class="hf-dot"></span><span id="t-hf-badge-text">Nasłuchuję...</span></span>
+      <!-- Hands-free & Rep Counter active indicators -->
+      <div id="t-cam-badges-wrap" style="display:flex;justify-content:center;gap:8px;flex-wrap:wrap;">
+        <div id="t-rep-badge" style="display:none;">
+          <span class="hf-pill" style="border-color:rgba(74,222,128,0.45);"><span class="hf-dot"></span><span id="t-rep-badge-text">🔢 Kamera: 0 powt.</span></span>
+        </div>
+        <div id="t-hf-badge" style="display:none;">
+          <span class="hf-pill"><span class="hf-dot"></span><span id="t-hf-badge-text">Nasłuchuję...</span></span>
+        </div>
       </div>
 
       <!-- Finish Set button for Reps mode -->
@@ -1316,7 +1390,12 @@
       motionStillSec: 3,
       motionSensitivity: 'medium', // 'low' | 'medium' | 'high'
       motionCamera: 'user', // 'user' | 'environment'
-      motionRequireStart: true
+      motionRequireStart: true,
+      repCounterEnabled: false,
+      repCounterCamera: 'user', // 'user' | 'environment'
+      repCounterSensitivity: 'medium', // 'low' | 'medium' | 'high'
+      repCounterCooldown: 1.1, // seconds between counted reps
+      repCounterVoice: true
     };
 
     const DEFAULT_WORKOUTS = [
@@ -2040,8 +2119,8 @@
       document.getElementById('t-done-box').style.display = 'none';
       document.getElementById('t-controls-bar').style.display = 'grid';
 
-      if (settings.handsFreeMode === 'wave' || settings.handsFreeMode === 'motion') {
-        initCameraForHandsFree(settings.handsFreeMode, false);
+      if (needsCameraForWorkout()) {
+        initCameraForHandsFree(false);
       }
       enterStep(0);
       clearInterval(tickInterval);
@@ -2284,6 +2363,7 @@
       const entry = session.logs[session.activeLogIdx];
       if (field === 'reps') {
         entry.reps = Math.max(0, (Number(entry.reps) || 0) + dir);
+        if (autoRepHasCounted) autoRepCount = entry.reps;
       } else {
         const step = Number(settings.weightStep) || 2.5;
         entry.weight = Math.max(0, Math.round(((Number(entry.weight) || 0) + dir * step) * 100) / 100);
@@ -2295,6 +2375,7 @@
       if (!session || session.activeLogIdx < 0) return;
       const entry = session.logs[session.activeLogIdx];
       entry.reps = Math.max(0, parseInt(document.getElementById('t-log-reps').value) || 0);
+      if (autoRepHasCounted) autoRepCount = entry.reps;
       entry.weight = Math.max(0, parseFloat(document.getElementById('t-log-weight').value) || 0);
     }
 
@@ -2323,6 +2404,7 @@
       document.getElementById('t-log-panel').style.display = 'none';
       stopAllHandsFree();
       document.getElementById('t-hf-badge').style.display = 'none';
+      document.getElementById('t-rep-badge').style.display = 'none';
       document.getElementById('t-finish-set-btn').style.display = 'none';
       document.getElementById('t-add15-btn').style.display = 'none';
       document.getElementById('t-done-box').style.display = 'block';
@@ -2528,7 +2610,13 @@
       document.getElementById('s-motion-sens').value = settings.motionSensitivity || 'medium';
       document.getElementById('s-motion-cam').value = settings.motionCamera || 'user';
       document.getElementById('s-motion-require-start').checked = settings.motionRequireStart !== false;
+      document.getElementById('s-rep-counter-enabled').checked = !!settings.repCounterEnabled;
+      document.getElementById('s-rep-counter-cam').value = settings.repCounterCamera || 'user';
+      document.getElementById('s-rep-counter-sens').value = settings.repCounterSensitivity || 'medium';
+      document.getElementById('s-rep-cd-val').textContent = Number(settings.repCounterCooldown || 1.1).toFixed(1) + ' s';
+      document.getElementById('s-rep-counter-voice').checked = settings.repCounterVoice !== false;
       refreshHandsFreeSettingsUI();
+      refreshRepCounterSettingsUI();
     }
 
     function adjSetting(key, delta) {
@@ -2536,6 +2624,9 @@
         settings.prepTime = Math.max(0, Math.min(30, settings.prepTime + delta));
       } else if (key === 'motionStillSec') {
         settings.motionStillSec = Math.max(1, Math.min(15, (Number(settings.motionStillSec) || 3) + delta));
+      } else if (key === 'repCounterCooldown') {
+        const cur = Number(settings.repCounterCooldown) || 1.1;
+        settings.repCounterCooldown = Math.max(0.5, Math.min(2.5, Math.round((cur + delta) * 10) / 10));
       }
       saveJSON(KEYS.SETTINGS, settings);
       renderSettingsUI();
@@ -2554,6 +2645,10 @@
       settings.motionSensitivity = document.getElementById('s-motion-sens').value || 'medium';
       settings.motionCamera = document.getElementById('s-motion-cam').value || 'user';
       settings.motionRequireStart = document.getElementById('s-motion-require-start').checked;
+      settings.repCounterEnabled = document.getElementById('s-rep-counter-enabled').checked;
+      settings.repCounterCamera = document.getElementById('s-rep-counter-cam').value || 'user';
+      settings.repCounterSensitivity = document.getElementById('s-rep-counter-sens').value || 'medium';
+      settings.repCounterVoice = document.getElementById('s-rep-counter-voice').checked;
       document.getElementById('s-rate-label').textContent = settings.rate.toFixed(2) + 'x';
       saveJSON(KEYS.SETTINGS, settings);
     }
@@ -2566,7 +2661,7 @@
     }
 
     // ============================
-    // HANDS-FREE ENGINE (VOICE, WAVE & MOTION)
+    // HANDS-FREE & REP COUNTER ENGINE (VOICE, WAVE, MOTION & REPS)
     // ============================
     const VOICE_KEYWORDS = ['przerwa', 'koniec', 'stop', 'gotowe', 'dalej', 'odpoczynek'];
     let speechRec = null;
@@ -2590,6 +2685,17 @@
     let motionHasStarted = false;
     let motionStillSince = null;
 
+    // Rep Counter state
+    let repTesting = false;
+    let repTestTimer = null;
+    let repSmoothed = 0;
+    let repActiveTicks = 0;
+    let repInStroke = false;
+    let repLastCountedAt = 0;
+    let repArmedAt = 0;
+    let autoRepCount = 0;
+    let autoRepHasCounted = false;
+
     function isSecureContextForMedia() {
       return window.isSecureContext || location.hostname === 'localhost' || location.hostname === '127.0.0.1';
     }
@@ -2602,14 +2708,45 @@
         .replace(/ł/g, 'l');
     }
 
+    function needsCameraForWorkout() {
+      const hf = settings.handsFreeMode || 'off';
+      return (hf === 'wave' || hf === 'motion' || !!settings.repCounterEnabled);
+    }
+
+    function getDesiredCameraFacing() {
+      const hf = settings.handsFreeMode || 'off';
+      if (hf === 'wave') return 'user'; // wave requires front camera
+      if (hf === 'motion') return settings.motionCamera || 'user';
+      if (settings.repCounterEnabled) return settings.repCounterCamera || 'user';
+      return 'user';
+    }
+
     function onHandsFreeModeChange() {
       stopHandsFreeTest();
+      stopRepCounterTest();
       updateSettingsFromUI();
       refreshHandsFreeSettingsUI();
+      refreshRepCounterSettingsUI();
     }
 
     function onMotionCameraChange() {
       stopHandsFreeTest();
+      stopRepCounterTest();
+      stopWaveCamera();
+      updateSettingsFromUI();
+    }
+
+    function onRepCounterSettingChange() {
+      stopHandsFreeTest();
+      stopRepCounterTest();
+      stopWaveCamera();
+      updateSettingsFromUI();
+      refreshRepCounterSettingsUI();
+    }
+
+    function onRepCameraChange() {
+      stopHandsFreeTest();
+      stopRepCounterTest();
       stopWaveCamera();
       updateSettingsFromUI();
     }
@@ -2636,7 +2773,7 @@
 
       const secureNote = isSecureContextForMedia()
         ? ''
-        : ' ⚠️ Uwaga: otwierasz plik lokalnie (file://) — przeglądarka może zablokować mikrofon/kamerę. Wrzuć plik na darmowy adres HTTPS, aby używać sterowania bezdotykowego.';
+        : ' ⚠️ Uwaga: otwierasz plik lokalnie (file://) — przeglądarka może zablokować mikrofon/kamerę.';
 
       if (mode === 'off') {
         statusEl.textContent = 'Sterowanie bezdotykowe jest wyłączone. Używasz ręcznego przycisku „Zakończ serię → Przerwa”.';
@@ -2644,30 +2781,43 @@
         testBtn.textContent = '🎤 Testuj komendę głosową';
         const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
         if (!SpeechRec) {
-          statusEl.textContent = 'Ta przeglądarka nie obsługuje rozpoznawania mowy (Web Speech Recognition). Wypróbuj Google Chrome na Androidzie albo wybierz kamerę.' + secureNote;
+          statusEl.textContent = 'Ta przeglądarka nie obsługuje rozpoznawania mowy. Wypróbuj Chrome na Androidzie albo wybierz kamerę.' + secureNote;
         } else {
           statusEl.textContent = 'Gotowe! Podczas serii (w trybie na powtórzenia) powiedz głośno: „Przerwa”, „Koniec” lub „Stop”.' + secureNote;
         }
       } else if (mode === 'wave') {
         testBtn.textContent = '✋ Testuj machnięcie kamerą';
-        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-          statusEl.textContent = 'Ta przeglądarka nie udostępnia dostępu do kamery.' + secureNote;
-        } else {
-          statusEl.textContent = 'Gotowe! Połóż telefon ekranem do góry i machnij dłonią 5–20 cm nad przednią kamerą, aby przejść do przerwy.' + secureNote;
-        }
+        statusEl.textContent = 'Gotowe! Połóż telefon ekranem do góry i machnij dłonią 5–20 cm nad przednią kamerą, aby przejść do przerwy.' + secureNote;
       } else if (mode === 'motion') {
         testBtn.textContent = '📹 Testuj detekcję ruchu';
-        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-          statusEl.textContent = 'Ta przeglądarka nie udostępnia dostępu do kamery.' + secureNote;
-        } else {
-          const sec = Number(settings.motionStillSec) || 3;
-          statusEl.textContent = `Gotowe! Skieruj kamerę na siebie podczas ćwiczenia — gdy przestaniesz się ruszać (lub wyjdziesz z kadru) na ${sec} s, aplikacja sama uruchomi przerwę.` + secureNote;
-        }
+        const sec = Number(settings.motionStillSec) || 3;
+        statusEl.textContent = `Gotowe! Skieruj kamerę na siebie podczas ćwiczenia — gdy przestaniesz się ruszać (lub wyjdziesz z kadru) na ${sec} s, aplikacja sama uruchomi przerwę.` + secureNote;
       }
     }
 
+    function refreshRepCounterSettingsUI() {
+      const enabled = !!settings.repCounterEnabled;
+      const optsEl = document.getElementById('s-rep-counter-opts');
+      const statusEl = document.getElementById('rep-counter-status');
+      if (optsEl) optsEl.style.display = enabled ? 'block' : 'none';
+      if (!statusEl) return;
+
+      if (!enabled) {
+        statusEl.textContent = 'Włącz tę opcję, aby aplikacja sama zliczała powtórzenia z kamery i wpisywała je do serii (w każdej chwili możesz je też poprawić przyciskami +/−).';
+        return;
+      }
+
+      const hf = settings.handsFreeMode || 'off';
+      let note = 'Gotowe! Postaw telefon nieruchomo tak, aby kamera widziała poruszający się ciężar lub klatkę piersiową.';
+      if (hf === 'wave') {
+        note += ' (Ponieważ włączyłeś też machnięcie ręką, używana będzie przednia kamera).';
+      } else if (hf === 'motion') {
+        note += ' Współpracuje z automatyczną przerwą po bezruchu na tej samej kamerze.';
+      }
+      statusEl.textContent = note;
+    }
+
     function resetMotionState(isTest) {
-      wavePrevFrame = null;
       motionSmoothed = 0;
       motionActiveTicks = 0;
       motionHasStarted = (settings.motionRequireStart === false);
@@ -2675,15 +2825,30 @@
       waveArmedAt = Date.now() + (isTest ? 800 : 1400);
     }
 
-    function updateHandsFreeForCurrentStep() {
-      const badge = document.getElementById('t-hf-badge');
-      const badgeText = document.getElementById('t-hf-badge-text');
-      const mode = settings.handsFreeMode || 'off';
+    function resetRepCounterState(isTest) {
+      repSmoothed = 0;
+      repActiveTicks = 0;
+      repInStroke = false;
+      repLastCountedAt = 0;
+      repArmedAt = Date.now() + (isTest ? 800 : 1500);
+      autoRepCount = 0;
+      autoRepHasCounted = false;
+    }
 
-      if (!session || session.paused || mode === 'off') {
+    function updateHandsFreeForCurrentStep() {
+      const hfBadge = document.getElementById('t-hf-badge');
+      const hfBadgeText = document.getElementById('t-hf-badge-text');
+      const repBadge = document.getElementById('t-rep-badge');
+      const repBadgeText = document.getElementById('t-rep-badge-text');
+
+      const hfMode = settings.handsFreeMode || 'off';
+      const repOn = !!settings.repCounterEnabled;
+
+      if (!session || session.paused || (hfMode === 'off' && !repOn)) {
         stopVoiceRecognition();
         stopWaveLoopOnly();
-        if (badge) badge.style.display = 'none';
+        if (hfBadge) hfBadge.style.display = 'none';
+        if (repBadge) repBadge.style.display = 'none';
         return;
       }
 
@@ -2693,14 +2858,16 @@
       if (!shouldArm) {
         stopVoiceRecognition();
         stopWaveLoopOnly();
-        if (badge) badge.style.display = 'none';
+        if (hfBadge) hfBadge.style.display = 'none';
+        if (repBadge) repBadge.style.display = 'none';
         return;
       }
 
-      if (mode === 'voice') {
-        if (badge) {
-          badge.style.display = 'block';
-          badgeText.textContent = '🎤 Powiedz „Przerwa” lub „Koniec”';
+      // 1. Voice mode for break trigger
+      if (hfMode === 'voice') {
+        if (hfBadge) {
+          hfBadge.style.display = 'block';
+          hfBadgeText.textContent = '🎤 Powiedz „Przerwa” lub „Koniec”';
         }
         clearTimeout(voiceArmTimer);
         voiceArmTimer = setTimeout(() => {
@@ -2710,34 +2877,55 @@
             startVoiceRecognition(false);
           }
         }, 1800);
-      } else if (mode === 'wave') {
-        if (badge) {
-          badge.style.display = 'block';
-          badgeText.textContent = '✋ Machnij ręką nad kamerą → Przerwa';
+      } else {
+        stopVoiceRecognition();
+      }
+
+      // 2. Camera-based features (wave, motion, and/or rep counter)
+      const useWave = (hfMode === 'wave');
+      const useMotion = (hfMode === 'motion');
+      const useReps = repOn;
+
+      if (useWave) {
+        if (hfBadge) {
+          hfBadge.style.display = 'block';
+          hfBadgeText.textContent = '✋ Machnij ręką nad kamerą → Przerwa';
         }
         waveArmedAt = Date.now() + 2200;
         waveBaselineLuma = null;
-        wavePrevFrame = null;
         waveStreak = 0;
-        if (waveStream && waveStreamFacing === 'user') {
-          startWaveLoop(false);
-        } else {
-          initCameraForHandsFree('wave', false);
-        }
-      } else if (mode === 'motion') {
-        const targetFacing = settings.motionCamera || 'user';
-        if (badge) {
-          badge.style.display = 'block';
-          badgeText.textContent = settings.motionRequireStart !== false
+      } else if (useMotion) {
+        if (hfBadge) {
+          hfBadge.style.display = 'block';
+          hfBadgeText.textContent = settings.motionRequireStart !== false
             ? '📹 Kamera: czekam na ruch serii...'
             : `📹 Kamera: bezruch ${settings.motionStillSec || 3} s → Przerwa`;
         }
         resetMotionState(false);
-        if (waveStream && waveStreamFacing === targetFacing) {
-          startMotionLoop(false);
-        } else {
-          initCameraForHandsFree('motion', false);
+      } else if (hfMode !== 'voice' && hfBadge) {
+        hfBadge.style.display = 'none';
+      }
+
+      if (useReps) {
+        resetRepCounterState(false);
+        if (repBadge) {
+          repBadge.style.display = 'block';
+          repBadgeText.textContent = '🔢 Licznik: 0 powt.';
         }
+      } else if (repBadge) {
+        repBadge.style.display = 'none';
+      }
+
+      if (useWave || useMotion || useReps) {
+        wavePrevFrame = null;
+        const desiredFacing = getDesiredCameraFacing();
+        if (waveStream && waveStreamFacing === desiredFacing) {
+          startUnifiedCameraLoop({ wave: useWave, motion: useMotion, reps: useReps, isTest: false });
+        } else {
+          initCameraForHandsFree(false);
+        }
+      } else {
+        stopWaveLoopOnly();
       }
     }
 
@@ -2831,16 +3019,27 @@
       }
     }
 
-    async function initCameraForHandsFree(mode, isTest) {
+    async function initCameraForHandsFree(isTest, overrideOpts = null) {
       if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
         if (isTest) {
-          document.getElementById('handsfree-status').textContent = '❌ Przeglądarka nie udostępnia kamery (wymagany HTTPS).';
+          const targetStatus = (overrideOpts && overrideOpts.reps && !overrideOpts.wave && !overrideOpts.motion)
+            ? 'rep-counter-status'
+            : 'handsfree-status';
+          document.getElementById(targetStatus).textContent = '❌ Przeglądarka nie udostępnia kamery (wymagany HTTPS).';
           stopHandsFreeTest();
+          stopRepCounterTest();
         }
         return;
       }
 
-      const desiredFacing = (mode === 'motion') ? (settings.motionCamera || 'user') : 'user';
+      const opts = overrideOpts || {
+        wave: (settings.handsFreeMode === 'wave'),
+        motion: (settings.handsFreeMode === 'motion'),
+        reps: !!settings.repCounterEnabled,
+        isTest: isTest
+      };
+
+      const desiredFacing = opts.desiredFacing || getDesiredCameraFacing();
 
       try {
         if (waveStream && waveStreamFacing !== desiredFacing) {
@@ -2857,43 +3056,64 @@
           await video.play();
         }
 
-        if (mode === 'wave') {
+        wavePrevFrame = null;
+        if (opts.wave) {
           waveBaselineLuma = null;
-          wavePrevFrame = null;
           waveStreak = 0;
           waveArmedAt = Date.now() + (isTest ? 1000 : 2200);
-          startWaveLoop(isTest);
-        } else if (mode === 'motion') {
-          resetMotionState(isTest);
-          startMotionLoop(isTest);
         }
+        if (opts.motion) {
+          resetMotionState(isTest);
+        }
+        if (opts.reps) {
+          resetRepCounterState(isTest);
+        }
+
+        startUnifiedCameraLoop(opts);
       } catch (e) {
         if (isTest) {
-          document.getElementById('handsfree-status').textContent = '❌ Brak dostępu do kamery (sprawdź uprawnienia i czy strona działa przez HTTPS).';
+          const targetStatus = (opts.reps && !opts.wave && !opts.motion)
+            ? 'rep-counter-status'
+            : 'handsfree-status';
+          document.getElementById(targetStatus).textContent = '❌ Brak dostępu do kamery (sprawdź uprawnienia i czy strona działa przez HTTPS).';
           stopHandsFreeTest();
+          stopRepCounterTest();
         } else {
           const badgeText = document.getElementById('t-hf-badge-text');
-          if (badgeText) badgeText.textContent = '⚠️ Brak dostępu do kamery (użyj przycisku)';
+          if (badgeText && (opts.wave || opts.motion)) badgeText.textContent = '⚠️ Brak dostępu do kamery';
+          const repBadgeText = document.getElementById('t-rep-badge-text');
+          if (repBadgeText && opts.reps) repBadgeText.textContent = '⚠️ Brak kamery (wpisz ręcznie)';
         }
       }
     }
 
-    function startWaveLoop(isTest) {
+    function startUnifiedCameraLoop(opts) {
       stopWaveLoopOnly();
       const video = document.getElementById('hf-video');
       const canvas = document.getElementById('hf-canvas');
       const ctx = canvas.getContext('2d', { willReadFrequently: true });
 
-      const thresholds = {
+      const waveThresholds = {
         low: { drop: 42, motion: 0.45 },
         medium: { drop: 28, motion: 0.30 },
         high: { drop: 18, motion: 0.20 }
       };
 
+      const motionThresholds = {
+        low: { pixel: 28, ratio: 0.08 },
+        medium: { pixel: 22, ratio: 0.045 },
+        high: { pixel: 16, ratio: 0.025 }
+      };
+
+      const repThresholds = {
+        low: { pixel: 26, high: 0.095, low: 0.032 },
+        medium: { pixel: 21, high: 0.055, low: 0.018 },
+        high: { pixel: 16, high: 0.032, low: 0.011 }
+      };
+
       waveLoopTimer = setInterval(() => {
         if (!video || video.readyState < 2) return;
         const now = Date.now();
-        if (now < waveCooldownUntil) return;
 
         ctx.drawImage(video, 0, 0, 64, 48);
         const data = ctx.getImageData(0, 0, 64, 48).data;
@@ -2901,154 +3121,193 @@
         const curLuma = new Uint8Array(pixels);
 
         let sumLuma = 0;
-        let changed = 0;
+        let changedWave = 0;
+        let changedMotion = 0;
+        let changedRep = 0;
+
+        const mCfg = motionThresholds[settings.motionSensitivity || 'medium'] || motionThresholds.medium;
+        const rCfg = repThresholds[settings.repCounterSensitivity || 'medium'] || repThresholds.medium;
 
         for (let i = 0, p = 0; i < data.length; i += 4, p++) {
           const l = (data[i] * 3 + data[i + 1] * 6 + data[i + 2]) / 10;
           curLuma[p] = l;
           sumLuma += l;
-          if (wavePrevFrame && Math.abs(l - wavePrevFrame[p]) > 25) {
-            changed++;
+          if (wavePrevFrame) {
+            const diff = Math.abs(l - wavePrevFrame[p]);
+            if (diff > 25) changedWave++;
+            if (diff > mCfg.pixel) changedMotion++;
+            if (diff > rCfg.pixel) changedRep++;
           }
         }
 
         const avgLuma = sumLuma / pixels;
-        const motionRatio = wavePrevFrame ? (changed / pixels) : 0;
+        const hasPrev = !!wavePrevFrame;
         wavePrevFrame = curLuma;
-
-        if (waveBaselineLuma === null) {
-          waveBaselineLuma = avgLuma;
+        if (!hasPrev) {
+          if (opts.wave && waveBaselineLuma === null) waveBaselineLuma = avgLuma;
           return;
         }
 
-        const lumaDrop = waveBaselineLuma - avgLuma;
-        const cfg = thresholds[settings.waveSensitivity || 'medium'] || thresholds.medium;
+        // --- BRANCH 1: REP COUNTER ---
+        if (opts.reps) {
+          const rawRepRatio = changedRep / pixels;
+          repSmoothed = repSmoothed * 0.35 + rawRepRatio * 0.65;
 
-        if (isTest) {
-          const level = Math.min(100, Math.round(Math.max((lumaDrop / cfg.drop) * 100, (motionRatio / cfg.motion) * 100)));
-          const bar = document.getElementById('wave-meter-bar');
-          if (bar) bar.style.width = Math.max(0, level) + '%';
-        }
+          if (opts.isTest && !opts.wave && !opts.motion) {
+            const level = Math.min(100, Math.round((repSmoothed / rCfg.high) * 70));
+            const bar = document.getElementById('rep-meter-bar');
+            if (bar) {
+              bar.style.width = Math.max(0, level) + '%';
+              bar.style.background = (repSmoothed >= rCfg.high) ? '#22c55e' : '#3b82f6';
+            }
+          }
 
-        const isTriggered = (now >= waveArmedAt) && (lumaDrop > cfg.drop || motionRatio > cfg.motion);
+          if (now >= repArmedAt) {
+            const cdMs = Math.round((Number(settings.repCounterCooldown) || 1.1) * 1000);
+            if (repSmoothed >= rCfg.high) {
+              repActiveTicks++;
+              if (repActiveTicks >= 2) {
+                repInStroke = true;
+              }
+            } else if (repSmoothed < rCfg.low) {
+              if (repInStroke && (now - repLastCountedAt >= cdMs)) {
+                repInStroke = false;
+                repActiveTicks = 0;
+                repLastCountedAt = now;
+                autoRepCount += 1;
+                autoRepHasCounted = true;
 
-        if (isTriggered) {
-          waveStreak++;
-        } else {
-          waveStreak = 0;
-          waveBaselineLuma = waveBaselineLuma * 0.92 + avgLuma * 0.08;
-        }
+                if (opts.isTest) {
+                  playTone(740, 0.08, 'sine', 0.2);
+                  if (settings.repCounterVoice !== false) speakText(String(autoRepCount));
+                  const st = document.getElementById('rep-counter-status');
+                  if (st) st.textContent = `🔢 Zliczone powtórzenia w teście: ${autoRepCount}`;
+                } else if (session && !session.paused && session.activeLogIdx >= 0) {
+                  const step = session.steps[session.idx];
+                  if (step && step.type === 'work' && step.mode === 'reps') {
+                    session.logs[session.activeLogIdx].reps = autoRepCount;
+                    const repInput = document.getElementById('t-log-reps');
+                    if (repInput) repInput.value = autoRepCount;
+                    const repBadgeText = document.getElementById('t-rep-badge-text');
+                    if (repBadgeText) repBadgeText.textContent = `🔢 Licznik: ${autoRepCount} powt.`;
 
-        if (waveStreak >= 2) {
-          waveStreak = 0;
-          waveCooldownUntil = now + 2500;
-          if (isTest) {
-            beepWorkStart();
-            document.getElementById('handsfree-status').textContent = '✅ Wykryto machnięcie ręką! Kamera działa poprawnie.';
-            stopHandsFreeTest();
-          } else if (session && !session.paused) {
-            const step = session.steps[session.idx];
-            if (step && step.type === 'work' && step.mode === 'reps') {
-              showToast('✋ Wykryto machnięcie → Przerwa');
-              finishRepsSet();
+                    if (settings.repCounterVoice !== false) {
+                      speakText(String(autoRepCount));
+                    } else {
+                      playTone(740, 0.07, 'sine', 0.16);
+                    }
+                  }
+                }
+              } else {
+                repActiveTicks = 0;
+              }
             }
           }
         }
-      }, 100);
-    }
 
-    function startMotionLoop(isTest) {
-      stopWaveLoopOnly();
-      const video = document.getElementById('hf-video');
-      const canvas = document.getElementById('hf-canvas');
-      const ctx = canvas.getContext('2d', { willReadFrequently: true });
-
-      const thresholds = {
-        low: { pixel: 28, ratio: 0.08 },
-        medium: { pixel: 22, ratio: 0.045 },
-        high: { pixel: 16, ratio: 0.025 }
-      };
-
-      waveLoopTimer = setInterval(() => {
-        if (!video || video.readyState < 2) return;
-        const now = Date.now();
-        if (now < waveCooldownUntil) return;
-
-        ctx.drawImage(video, 0, 0, 64, 48);
-        const data = ctx.getImageData(0, 0, 64, 48).data;
-        const pixels = 64 * 48;
-        const curLuma = new Uint8Array(pixels);
-
-        const cfg = thresholds[settings.motionSensitivity || 'medium'] || thresholds.medium;
-        let changed = 0;
-
-        for (let i = 0, p = 0; i < data.length; i += 4, p++) {
-          const l = (data[i] * 3 + data[i + 1] * 6 + data[i + 2]) / 10;
-          curLuma[p] = l;
-          if (wavePrevFrame && Math.abs(l - wavePrevFrame[p]) > cfg.pixel) {
-            changed++;
-          }
-        }
-
-        const rawRatio = wavePrevFrame ? (changed / pixels) : 0;
-        wavePrevFrame = curLuma;
-
-        motionSmoothed = motionSmoothed * 0.4 + rawRatio * 0.6;
-        const isMoving = motionSmoothed >= cfg.ratio;
-        const targetSec = Math.max(1, Number(settings.motionStillSec) || 3);
-
-        if (isTest) {
-          const level = Math.min(100, Math.round((motionSmoothed / cfg.ratio) * 65));
-          const bar = document.getElementById('wave-meter-bar');
-          if (bar) {
-            bar.style.width = Math.max(0, level) + '%';
-            bar.style.background = isMoving ? '#22c55e' : '#3b82f6';
-          }
-        }
-
-        if (now < waveArmedAt) return;
-
-        const stEl = isTest ? document.getElementById('handsfree-status') : null;
-        const badgeText = !isTest ? document.getElementById('t-hf-badge-text') : null;
-
-        if (!motionHasStarted) {
-          if (isMoving) {
-            motionActiveTicks++;
-            if (motionActiveTicks >= 4) {
-              motionHasStarted = true;
-              motionStillSince = null;
-              if (stEl) stEl.textContent = `📹 Wykryto ruch! Teraz zatrzymaj się na ${targetSec} s...`;
-              if (badgeText) badgeText.textContent = '📹 Ćwiczysz (wykryto ruch)';
-            }
+        // --- BRANCH 2: WAVE TO REST ---
+        if (opts.wave && now >= waveCooldownUntil) {
+          const motionRatio = changedWave / pixels;
+          if (waveBaselineLuma === null) {
+            waveBaselineLuma = avgLuma;
           } else {
-            motionActiveTicks = Math.max(0, motionActiveTicks - 1);
-            if (stEl) stEl.textContent = '📹 Czekam na ruch przed kamerą (zrób kilka ruchów, a potem się zatrzymaj)...';
+            const lumaDrop = waveBaselineLuma - avgLuma;
+            const wCfg = waveThresholds[settings.waveSensitivity || 'medium'] || waveThresholds.medium;
+
+            if (opts.isTest) {
+              const level = Math.min(100, Math.round(Math.max((lumaDrop / wCfg.drop) * 100, (motionRatio / wCfg.motion) * 100)));
+              const bar = document.getElementById('wave-meter-bar');
+              if (bar) bar.style.width = Math.max(0, level) + '%';
+            }
+
+            const isTriggered = (now >= waveArmedAt) && (lumaDrop > wCfg.drop || motionRatio > wCfg.motion);
+            if (isTriggered) {
+              waveStreak++;
+            } else {
+              waveStreak = 0;
+              waveBaselineLuma = waveBaselineLuma * 0.92 + avgLuma * 0.08;
+            }
+
+            if (waveStreak >= 2) {
+              waveStreak = 0;
+              waveCooldownUntil = now + 2500;
+              if (opts.isTest) {
+                beepWorkStart();
+                document.getElementById('handsfree-status').textContent = '✅ Wykryto machnięcie ręką! Kamera działa poprawnie.';
+                stopHandsFreeTest();
+                return;
+              } else if (session && !session.paused) {
+                const step = session.steps[session.idx];
+                if (step && step.type === 'work' && step.mode === 'reps') {
+                  showToast('✋ Wykryto machnięcie → Przerwa');
+                  finishRepsSet();
+                  return;
+                }
+              }
+            }
           }
-          return;
         }
 
-        if (isMoving) {
-          motionStillSince = null;
-          if (stEl) stEl.textContent = `📹 Wykryto ruch! Zatrzymaj się na ${targetSec} s, aby przetestować przerwę.`;
-          if (badgeText) badgeText.textContent = '📹 Ćwiczysz (wykryto ruch)';
-        } else {
-          if (motionStillSince === null) motionStillSince = now;
-          const stillSec = (now - motionStillSince) / 1000;
-          if (stEl) stEl.textContent = `📹 Bezruch: ${stillSec.toFixed(1)} / ${targetSec} s...`;
-          if (badgeText) badgeText.textContent = `📹 Bezruch: ${stillSec.toFixed(1)} / ${targetSec} s`;
+        // --- BRANCH 3: MOTION / STILLNESS TO REST ---
+        if (opts.motion && now >= waveCooldownUntil) {
+          const rawRatio = changedMotion / pixels;
+          motionSmoothed = motionSmoothed * 0.4 + rawRatio * 0.6;
+          const isMoving = motionSmoothed >= mCfg.ratio;
+          const targetSec = Math.max(1, Number(settings.motionStillSec) || 3);
 
-          if (stillSec >= targetSec) {
-            waveCooldownUntil = now + 2500;
+          if (opts.isTest) {
+            const level = Math.min(100, Math.round((motionSmoothed / mCfg.ratio) * 65));
+            const bar = document.getElementById('wave-meter-bar');
+            if (bar) {
+              bar.style.width = Math.max(0, level) + '%';
+              bar.style.background = isMoving ? '#22c55e' : '#3b82f6';
+            }
+          }
+
+          if (now < waveArmedAt) return;
+
+          const stEl = opts.isTest ? document.getElementById('handsfree-status') : null;
+          const badgeText = !opts.isTest ? document.getElementById('t-hf-badge-text') : null;
+
+          if (!motionHasStarted) {
+            if (isMoving) {
+              motionActiveTicks++;
+              if (motionActiveTicks >= 4) {
+                motionHasStarted = true;
+                motionStillSince = null;
+                if (stEl) stEl.textContent = `📹 Wykryto ruch! Teraz zatrzymaj się na ${targetSec} s...`;
+                if (badgeText) badgeText.textContent = '📹 Ćwiczysz (wykryto ruch)';
+              }
+            } else {
+              motionActiveTicks = Math.max(0, motionActiveTicks - 1);
+              if (stEl) stEl.textContent = '📹 Czekam na ruch przed kamerą (zrób kilka ruchów, a potem się zatrzymaj)...';
+            }
+            return;
+          }
+
+          if (isMoving) {
             motionStillSince = null;
-            if (isTest) {
-              beepWorkStart();
-              document.getElementById('handsfree-status').textContent = `✅ Wykryto ruch, a potem ${targetSec} s bezruchu! Detekcja działa świetnie.`;
-              stopHandsFreeTest();
-            } else if (session && !session.paused) {
-              const step = session.steps[session.idx];
-              if (step && step.type === 'work' && step.mode === 'reps') {
-                showToast(`📹 Bezruch ${targetSec} s → Przerwa`);
-                finishRepsSet();
+            if (stEl) stEl.textContent = `📹 Wykryto ruch! Zatrzymaj się na ${targetSec} s, aby przetestować przerwę.`;
+            if (badgeText) badgeText.textContent = '📹 Ćwiczysz (wykryto ruch)';
+          } else {
+            if (motionStillSince === null) motionStillSince = now;
+            const stillSec = (now - motionStillSince) / 1000;
+            if (stEl) stEl.textContent = `📹 Bezruch: ${stillSec.toFixed(1)} / ${targetSec} s...`;
+            if (badgeText) badgeText.textContent = `📹 Bezruch: ${stillSec.toFixed(1)} / ${targetSec} s`;
+
+            if (stillSec >= targetSec) {
+              waveCooldownUntil = now + 2500;
+              motionStillSince = null;
+              if (opts.isTest) {
+                beepWorkStart();
+                document.getElementById('handsfree-status').textContent = `✅ Wykryto ruch, a potem ${targetSec} s bezruchu! Detekcja działa świetnie.`;
+                stopHandsFreeTest();
+              } else if (session && !session.paused) {
+                const step = session.steps[session.idx];
+                if (step && step.type === 'work' && step.mode === 'reps') {
+                  showToast(`📹 Bezruch ${targetSec} s → Przerwa`);
+                  finishRepsSet();
+                }
               }
             }
           }
@@ -3079,6 +3338,9 @@
       motionActiveTicks = 0;
       motionHasStarted = false;
       motionStillSince = null;
+      repSmoothed = 0;
+      repActiveTicks = 0;
+      repInStroke = false;
     }
 
     function stopAllHandsFree() {
@@ -3088,6 +3350,7 @@
 
     function testHandsFree() {
       stopHandsFreeTest();
+      stopRepCounterTest();
       ensureAudioCtx();
       const mode = settings.handsFreeMode || 'off';
       if (mode === 'off') return;
@@ -3110,7 +3373,7 @@
         document.getElementById('wave-meter-bar').style.width = '0%';
         document.getElementById('wave-meter-bar').style.background = '#22c55e';
         st.textContent = '✋ Uruchamiam przednią kamerę... Po sekundzie machnij dłonią nad ekranem.';
-        initCameraForHandsFree('wave', true);
+        initCameraForHandsFree(true, { wave: true, motion: false, reps: false, isTest: true, desiredFacing: 'user' });
         hfTestTimer = setTimeout(() => {
           if (hfTesting) {
             st.textContent = '⏱ Koniec testu. Jeśli machnięcie nie zadziałało, ustaw czułość na „Wysoka”.';
@@ -3122,7 +3385,7 @@
         document.getElementById('wave-meter-wrap').style.display = 'block';
         document.getElementById('wave-meter-bar').style.width = '0%';
         st.textContent = `📹 Uruchamiam kamerę... Poruszaj się przed nią, a potem zatrzymaj na ${sec} s.`;
-        initCameraForHandsFree('motion', true);
+        initCameraForHandsFree(true, { wave: false, motion: true, reps: false, isTest: true, desiredFacing: settings.motionCamera || 'user' });
         hfTestTimer = setTimeout(() => {
           if (hfTesting) {
             st.textContent = '⏱ Koniec testu. Jeśli ruch nie był wykrywany, zwiększ czułość na „Wysoka”.';
@@ -3139,6 +3402,45 @@
       const stopBtn = document.getElementById('btn-stop-hf-test');
       if (stopBtn) stopBtn.style.display = 'none';
       const meterWrap = document.getElementById('wave-meter-wrap');
+      if (meterWrap) meterWrap.style.display = 'none';
+    }
+
+    function testRepCounter() {
+      stopHandsFreeTest();
+      stopRepCounterTest();
+      ensureAudioCtx();
+      unlockAudioAndTTS();
+
+      repTesting = true;
+      document.getElementById('btn-stop-rep-test').style.display = 'inline-flex';
+      document.getElementById('rep-meter-wrap').style.display = 'block';
+      document.getElementById('rep-meter-bar').style.width = '0%';
+      const st = document.getElementById('rep-counter-status');
+      st.textContent = '🔢 Uruchamiam kamerę... Wykonaj kilka ruchów (np. ręką lub hantlą), aby przetestować zliczanie (25 s).';
+
+      initCameraForHandsFree(true, {
+        wave: false,
+        motion: false,
+        reps: true,
+        isTest: true,
+        desiredFacing: settings.repCounterCamera || 'user'
+      });
+
+      repTestTimer = setTimeout(() => {
+        if (repTesting) {
+          st.textContent = `✅ Koniec testu. Zliczono łącznie: ${autoRepCount} powt.`;
+          stopRepCounterTest();
+        }
+      }, 25000);
+    }
+
+    function stopRepCounterTest() {
+      repTesting = false;
+      clearTimeout(repTestTimer);
+      stopAllHandsFree();
+      const stopBtn = document.getElementById('btn-stop-rep-test');
+      if (stopBtn) stopBtn.style.display = 'none';
+      const meterWrap = document.getElementById('rep-meter-wrap');
       if (meterWrap) meterWrap.style.display = 'none';
     }
 
