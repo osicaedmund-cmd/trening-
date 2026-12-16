@@ -508,6 +508,134 @@
       font-weight: 600;
     }
 
+    /* Per-set weight & reps editor inside Workout modal */
+    .sets-editor-box {
+      background: rgba(15, 23, 42, 0.52);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 10px;
+      margin-top: 10px;
+    }
+
+    .sets-editor-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 8px;
+    }
+
+    .sets-editor-title {
+      font-size: 0.78rem;
+      font-weight: 700;
+      color: #cbd5e1;
+    }
+
+    .btn-copy-s1 {
+      background: var(--surface-2);
+      border: none;
+      color: #e2e8f0;
+      border-radius: 8px;
+      padding: 4px 8px;
+      font-size: 0.72rem;
+      font-weight: 700;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+
+    .btn-copy-s1:active {
+      transform: scale(0.95);
+    }
+
+    .sets-col-headers,
+    .set-row {
+      display: grid;
+      grid-template-columns: 60px 1fr 1fr 34px;
+      gap: 6px;
+      align-items: center;
+    }
+
+    .sets-col-headers {
+      font-size: 0.68rem;
+      font-weight: 700;
+      color: var(--muted);
+      text-transform: uppercase;
+      margin-bottom: 5px;
+      padding: 0 2px;
+    }
+
+    .sets-col-headers span:nth-child(2),
+    .sets-col-headers span:nth-child(3) {
+      text-align: center;
+    }
+
+    .set-row {
+      margin-bottom: 6px;
+    }
+
+    .set-row:last-of-type {
+      margin-bottom: 0;
+    }
+
+    .set-row-label {
+      font-size: 0.82rem;
+      font-weight: 700;
+      color: #e2e8f0;
+      white-space: nowrap;
+    }
+
+    .set-row input[type="number"] {
+      padding: 8px 6px;
+      text-align: center;
+      font-weight: 700;
+      font-size: 0.92rem;
+      border-radius: 9px;
+      min-width: 0;
+      -moz-appearance: textfield;
+    }
+
+    .set-del-btn {
+      width: 34px;
+      height: 34px;
+      border-radius: 9px;
+      border: 1px solid rgba(239, 68, 68, 0.28);
+      background: rgba(239, 68, 68, 0.14);
+      color: #fca5a5;
+      font-size: 0.9rem;
+      font-weight: 700;
+      cursor: pointer;
+      display: grid;
+      place-items: center;
+      padding: 0;
+    }
+
+    .set-del-btn:active {
+      transform: scale(0.92);
+    }
+
+    .set-del-btn:disabled {
+      opacity: 0.3;
+      cursor: default;
+    }
+
+    .btn-add-set {
+      width: 100%;
+      margin-top: 8px;
+      padding: 9px 12px;
+      border-radius: 10px;
+      border: 1px dashed rgba(34, 197, 94, 0.5);
+      background: rgba(34, 197, 94, 0.12);
+      color: #86efac;
+      font-size: 0.85rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .btn-add-set:active {
+      transform: scale(0.98);
+      background: rgba(34, 197, 94, 0.2);
+    }
+
     /* Fullscreen Active Timer Overlay */
     #timer-overlay {
       position: fixed;
@@ -1460,7 +1588,43 @@
       if (k in settings) delete settings[k];
     });
     saveJSON(KEYS.SETTINGS, settings);
-    let workouts = loadJSON(KEYS.WORKOUTS, DEFAULT_WORKOUTS);
+    function normalizeExercise(ex) {
+      const safe = ex || {};
+      const fallbackReps = Math.max(0, parseInt(safe.defaultReps, 10) || 0);
+      const fallbackWeight = Math.max(0, parseFloat(String(safe.defaultWeight ?? 0).replace(',', '.')) || 0);
+      let setConfigs = [];
+
+      if (Array.isArray(safe.setConfigs) && safe.setConfigs.length > 0) {
+        setConfigs = safe.setConfigs.map(sc => ({
+          reps: Math.max(0, parseInt(sc && sc.reps, 10) || 0),
+          weight: Math.max(0, parseFloat(String(sc && sc.weight !== undefined ? sc.weight : 0).replace(',', '.')) || 0)
+        }));
+      } else {
+        const count = Math.max(1, Math.min(30, parseInt(safe.sets, 10) || 1));
+        for (let s = 0; s < count; s++) {
+          setConfigs.push({ reps: fallbackReps, weight: fallbackWeight });
+        }
+      }
+
+      safe.name = (safe.name || 'Ćwiczenie').trim() || 'Ćwiczenie';
+      safe.mode = safe.mode === 'time' ? 'time' : 'reps';
+      safe.work = Math.max(5, parseInt(safe.work, 10) || 45);
+      safe.rest = Math.max(5, parseInt(safe.rest, 10) || 60);
+      safe.afterRest = Math.max(0, parseInt(safe.afterRest, 10) || 0);
+      safe.setConfigs = setConfigs;
+      safe.sets = setConfigs.length;
+      safe.defaultReps = setConfigs[0].reps;
+      safe.defaultWeight = setConfigs[0].weight;
+      return safe;
+    }
+
+    function normalizePlan(plan) {
+      if (!plan || !Array.isArray(plan.exercises)) return plan;
+      plan.exercises = plan.exercises.map(ex => normalizeExercise(ex));
+      return plan;
+    }
+
+    let workouts = loadJSON(KEYS.WORKOUTS, DEFAULT_WORKOUTS).map(normalizePlan);
     let historyData = loadJSON(KEYS.HISTORY, []);
 
     // Quick timer state
@@ -1788,10 +1952,23 @@
     // ============================
     // WORKOUTS TAB & EDITOR
     // ============================
+    function formatExerciseWeightSummary(ex) {
+      const cfg = normalizeExercise(Object.assign({}, ex));
+      const weights = cfg.setConfigs.map(sc => Number(sc.weight) || 0);
+      if (!weights.some(w => w > 0)) return '';
+      const allEqual = weights.every(w => w === weights[0]);
+      if (allEqual) return ` • ${weights[0]} kg`;
+      if (weights.length <= 6) return ` • ${weights.join('/')} kg`;
+      const minW = Math.min(...weights);
+      const maxW = Math.max(...weights);
+      return ` • ${minW}–${maxW} kg`;
+    }
+
     function estimatePlanDuration(plan) {
       let total = settings.prepTime;
       let hasReps = false;
-      plan.exercises.forEach((ex, idx) => {
+      plan.exercises.forEach((rawEx, idx) => {
+        const ex = normalizeExercise(Object.assign({}, rawEx));
         if (ex.mode === 'reps') hasReps = true;
         else total += ex.sets * ex.work;
         total += Math.max(0, ex.sets - 1) * ex.rest;
@@ -1808,10 +1985,15 @@
       }
 
       container.innerHTML = workouts.map(plan => {
-        const totalSets = plan.exercises.reduce((s, e) => s + Number(e.sets), 0);
-        const exSummary = plan.exercises.map(e =>
-          `• <strong>${escapeHtml(e.name)}</strong> (${e.sets}× ${e.mode === 'reps' ? 'powt.' : fmtTime(e.work)}, przerwa ${fmtTime(e.rest)})`
-        ).join('<br>');
+        const totalSets = plan.exercises.reduce((s, e) => s + normalizeExercise(Object.assign({}, e)).sets, 0);
+        const exSummary = plan.exercises.map(rawE => {
+          const e = normalizeExercise(Object.assign({}, rawE));
+          const wInfo = formatExerciseWeightSummary(e);
+          const detail = e.mode === 'reps'
+            ? `${polishSetsLabel(e.sets)}${wInfo}`
+            : `${e.sets}× ${fmtTime(e.work)}${wInfo}`;
+          return `• <strong>${escapeHtml(e.name)}</strong> (${detail}, przerwa ${fmtTime(e.rest)})`;
+        }).join('<br>');
 
         return `
           <div class="workout-item">
@@ -1840,6 +2022,21 @@
     let editingPlanId = null;
     let editorExercises = [];
 
+    function makeDefaultEditorExercise(name = 'Ćwiczenie 1') {
+      return normalizeExercise({
+        name,
+        mode: 'reps',
+        work: 45,
+        rest: 60,
+        afterRest: 90,
+        setConfigs: [
+          { reps: 10, weight: 0 },
+          { reps: 10, weight: 0 },
+          { reps: 10, weight: 0 }
+        ]
+      });
+    }
+
     function openWorkoutModal(planId = null) {
       editingPlanId = planId;
       const modal = document.getElementById('workout-modal');
@@ -1847,20 +2044,11 @@
         const plan = workouts.find(w => w.id === planId);
         document.getElementById('modal-title').textContent = 'Edytuj plan treningowy';
         document.getElementById('ed-plan-name').value = plan.name;
-        editorExercises = JSON.parse(JSON.stringify(plan.exercises));
+        editorExercises = JSON.parse(JSON.stringify(plan.exercises)).map(normalizeExercise);
       } else {
         document.getElementById('modal-title').textContent = 'Nowy plan treningowy';
         document.getElementById('ed-plan-name').value = '';
-        editorExercises = [{
-          name: 'Ćwiczenie 1',
-          mode: 'reps',
-          sets: 3,
-          work: 45,
-          rest: 60,
-          afterRest: 90,
-          defaultReps: 10,
-          defaultWeight: 0
-        }];
+        editorExercises = [makeDefaultEditorExercise('Ćwiczenie 1')];
       }
       renderEditorExercises();
       modal.classList.add('open');
@@ -1872,16 +2060,7 @@
 
     function addEditorExercise() {
       syncEditorInputs();
-      editorExercises.push({
-        name: `Ćwiczenie ${editorExercises.length + 1}`,
-        mode: 'reps',
-        sets: 3,
-        work: 45,
-        rest: 60,
-        afterRest: 90,
-        defaultReps: 10,
-        defaultWeight: 0
-      });
+      editorExercises.push(makeDefaultEditorExercise(`Ćwiczenie ${editorExercises.length + 1}`));
       renderEditorExercises();
     }
 
@@ -1905,31 +2084,97 @@
       renderEditorExercises();
     }
 
+    function addEditorSet(exIdx) {
+      syncEditorInputs();
+      const ex = editorExercises[exIdx];
+      if (!ex) return;
+      if (ex.setConfigs.length >= 30) {
+        showToast('Maksymalnie 30 serii na ćwiczenie');
+        return;
+      }
+      const last = ex.setConfigs[ex.setConfigs.length - 1] || { reps: 10, weight: 0 };
+      ex.setConfigs.push({ reps: last.reps, weight: last.weight });
+      normalizeExercise(ex);
+      renderEditorExercises();
+    }
+
+    function removeEditorSet(exIdx, setIdx) {
+      syncEditorInputs();
+      const ex = editorExercises[exIdx];
+      if (!ex) return;
+      if (ex.setConfigs.length <= 1) {
+        showToast('Ćwiczenie musi mieć minimum 1 serię');
+        return;
+      }
+      ex.setConfigs.splice(setIdx, 1);
+      normalizeExercise(ex);
+      renderEditorExercises();
+    }
+
+    function copyFirstSetToAll(exIdx) {
+      syncEditorInputs();
+      const ex = editorExercises[exIdx];
+      if (!ex || ex.setConfigs.length <= 1) return;
+      const first = ex.setConfigs[0];
+      ex.setConfigs = ex.setConfigs.map(() => ({ reps: first.reps, weight: first.weight }));
+      normalizeExercise(ex);
+      renderEditorExercises();
+      showToast('Skopiowano dane z Serii 1');
+    }
+
     function syncEditorInputs() {
       editorExercises.forEach((ex, i) => {
         const nameEl = document.getElementById(`ed-name-${i}`);
         if (!nameEl) return;
         ex.name = nameEl.value.trim() || `Ćwiczenie ${i + 1}`;
-        ex.mode = document.getElementById(`ed-mode-${i}`).value;
-        ex.sets = Math.max(1, parseInt(document.getElementById(`ed-sets-${i}`).value) || 1);
-        ex.work = Math.max(5, parseInt(document.getElementById(`ed-work-${i}`).value) || 30);
-        ex.rest = Math.max(5, parseInt(document.getElementById(`ed-rest-${i}`).value) || 60);
-        ex.afterRest = Math.max(0, parseInt(document.getElementById(`ed-after-${i}`).value) || 0);
-        ex.defaultReps = Math.max(0, parseInt(document.getElementById(`ed-reps-${i}`).value) || 0);
-        ex.defaultWeight = Math.max(0, parseFloat(document.getElementById(`ed-weight-${i}`).value) || 0);
+        const modeEl = document.getElementById(`ed-mode-${i}`);
+        if (modeEl) ex.mode = modeEl.value;
+        const workEl = document.getElementById(`ed-work-${i}`);
+        if (workEl) ex.work = Math.max(5, parseInt(workEl.value, 10) || 30);
+        const restEl = document.getElementById(`ed-rest-${i}`);
+        if (restEl) ex.rest = Math.max(5, parseInt(restEl.value, 10) || 60);
+        const afterEl = document.getElementById(`ed-after-${i}`);
+        if (afterEl) ex.afterRest = Math.max(0, parseInt(afterEl.value, 10) || 0);
+
+        const currentSets = Array.isArray(ex.setConfigs) ? ex.setConfigs : [];
+        const updatedSets = [];
+        for (let s = 0; s < currentSets.length; s++) {
+          const repsEl = document.getElementById(`ed-set-reps-${i}-${s}`);
+          const wtEl = document.getElementById(`ed-set-weight-${i}-${s}`);
+          const rVal = repsEl ? Math.max(0, parseInt(repsEl.value, 10) || 0) : (currentSets[s].reps || 0);
+          const wRaw = wtEl ? wtEl.value.replace(',', '.').trim() : String(currentSets[s].weight || 0);
+          const wVal = Math.max(0, parseFloat(wRaw) || 0);
+          updatedSets.push({ reps: rVal, weight: wVal });
+        }
+        if (updatedSets.length > 0) ex.setConfigs = updatedSets;
+        normalizeExercise(ex);
       });
     }
 
     function renderEditorExercises() {
       const container = document.getElementById('ed-exercises-container');
-      container.innerHTML = editorExercises.map((ex, i) => `
+      container.innerHTML = editorExercises.map((rawEx, i) => {
+        const ex = normalizeExercise(rawEx);
+        const setRowsHtml = ex.setConfigs.map((sc, s) => `
+          <div class="set-row">
+            <span class="set-row-label">Seria ${s + 1}</span>
+            <input type="number" id="ed-set-reps-${i}-${s}" inputmode="numeric" value="${sc.reps}" min="0" step="1" onfocus="this.select()" />
+            <input type="number" id="ed-set-weight-${i}-${s}" inputmode="decimal" value="${sc.weight}" min="0" step="0.5" onfocus="this.select()" />
+            <button type="button" class="set-del-btn" title="Usuń serię ${s + 1}" ${ex.setConfigs.length <= 1 ? 'disabled' : ''} onclick="removeEditorSet(${i}, ${s})">✕</button>
+          </div>
+        `).join('');
+
+        return `
         <div class="ex-editor-card">
           <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
-            <span class="pill pill-blue">#${i + 1}</span>
+            <div style="display:flex;align-items:center;gap:6px;">
+              <span class="pill pill-blue">#${i + 1}</span>
+              <span class="pill">${polishSetsLabel(ex.setConfigs.length)}</span>
+            </div>
             <div class="btn-row">
-              <button class="btn btn-sm" onclick="moveEditorExercise(${i}, -1)">↑</button>
-              <button class="btn btn-sm" onclick="moveEditorExercise(${i}, 1)">↓</button>
-              <button class="btn btn-danger btn-sm" onclick="removeEditorExercise(${i})">✕</button>
+              <button type="button" class="btn btn-sm" onclick="moveEditorExercise(${i}, -1)">↑</button>
+              <button type="button" class="btn btn-sm" onclick="moveEditorExercise(${i}, 1)">↓</button>
+              <button type="button" class="btn btn-danger btn-sm" onclick="removeEditorExercise(${i})">✕</button>
             </div>
           </div>
 
@@ -1938,58 +2183,58 @@
             <input type="text" id="ed-name-${i}" value="${escapeAttr(ex.name)}" />
           </div>
 
-          <div class="grid-2" style="margin-bottom:8px;">
-            <div>
-              <label class="field-label">Tryb</label>
-              <select id="ed-mode-${i}" onchange="syncEditorInputs();renderEditorExercises();">
-                <option value="reps" ${ex.mode === 'reps' ? 'selected' : ''}>Na powtórzenia</option>
-                <option value="time" ${ex.mode === 'time' ? 'selected' : ''}>Na czas (interwał)</option>
-              </select>
-            </div>
-            <div>
-              <label class="field-label">Liczba serii</label>
-              <input type="number" id="ed-sets-${i}" value="${ex.sets}" min="1" max="30" />
-            </div>
+          <div style="margin-bottom:8px;">
+            <label class="field-label">Tryb</label>
+            <select id="ed-mode-${i}" onchange="syncEditorInputs();renderEditorExercises();">
+              <option value="reps" ${ex.mode === 'reps' ? 'selected' : ''}>Na powtórzenia</option>
+              <option value="time" ${ex.mode === 'time' ? 'selected' : ''}>Na czas (interwał)</option>
+            </select>
           </div>
 
-          <div class="grid-3" style="margin-bottom:8px;">
+          <div class="${ex.mode === 'time' ? 'grid-3' : 'grid-2'}">
+            ${ex.mode === 'time' ? `
             <div>
-              <label class="field-label">${ex.mode === 'time' ? 'Praca (s)' : 'Cel powt.'}</label>
-              <input type="number" id="ed-work-${i}" value="${ex.work}" min="5" style="${ex.mode === 'time' ? '' : 'display:none;'}" />
-              <input type="number" id="ed-reps-${i}" value="${ex.defaultReps}" min="0" style="${ex.mode === 'reps' ? '' : 'display:none;'}" />
-            </div>
+              <label class="field-label">Praca (s)</label>
+              <input type="number" id="ed-work-${i}" inputmode="numeric" value="${ex.work}" min="5" onfocus="this.select()" />
+            </div>` : ''}
             <div>
               <label class="field-label">Przerwa (s)</label>
-              <input type="number" id="ed-rest-${i}" value="${ex.rest}" min="5" />
+              <input type="number" id="ed-rest-${i}" inputmode="numeric" value="${ex.rest}" min="5" onfocus="this.select()" />
             </div>
             <div>
               <label class="field-label">Po ćw. (s)</label>
-              <input type="number" id="ed-after-${i}" value="${ex.afterRest}" min="0" />
+              <input type="number" id="ed-after-${i}" inputmode="numeric" value="${ex.afterRest}" min="0" onfocus="this.select()" />
             </div>
           </div>
 
-          <div class="grid-2">
-            <div>
-              <label class="field-label">Domyślny ciężar (kg)</label>
-              <input type="number" id="ed-weight-${i}" value="${ex.defaultWeight}" min="0" step="0.5" />
+          <div class="sets-editor-box">
+            <div class="sets-editor-head">
+              <span class="sets-editor-title">Serie i ciężar (${ex.setConfigs.length})</span>
+              ${ex.setConfigs.length > 1 ? `<button type="button" class="btn-copy-s1" onclick="copyFirstSetToAll(${i})">↻ Kopiuj z S1</button>` : ''}
             </div>
-            <div style="${ex.mode === 'time' ? '' : 'display:none;'}">
-              <label class="field-label">Domyślne powt.</label>
-              <input type="number" value="${ex.defaultReps}" min="0" onchange="document.getElementById('ed-reps-${i}').value=this.value" />
+            <div class="sets-col-headers">
+              <span>Seria</span>
+              <span>${ex.mode === 'time' ? 'Powt. (opc.)' : 'Cel powt.'}</span>
+              <span>Ciężar (kg)</span>
+              <span></span>
             </div>
+            ${setRowsHtml}
+            <button type="button" class="btn-add-set" onclick="addEditorSet(${i})">+ Dodaj serię (${ex.setConfigs.length + 1})</button>
           </div>
         </div>
-      `).join('');
+        `;
+      }).join('');
     }
 
     function saveWorkoutPlan() {
       syncEditorInputs();
       const name = document.getElementById('ed-plan-name').value.trim() || 'Mój trening';
+      const normalizedExercises = editorExercises.map(ex => normalizeExercise(JSON.parse(JSON.stringify(ex))));
       if (editingPlanId) {
         const idx = workouts.findIndex(w => w.id === editingPlanId);
-        if (idx >= 0) workouts[idx] = { id: editingPlanId, name, exercises: editorExercises };
+        if (idx >= 0) workouts[idx] = { id: editingPlanId, name, exercises: normalizedExercises };
       } else {
-        workouts.unshift({ id: 'plan-' + Date.now(), name, exercises: editorExercises });
+        workouts.unshift({ id: 'plan-' + Date.now(), name, exercises: normalizedExercises });
       }
       saveJSON(KEYS.WORKOUTS, workouts);
       closeWorkoutModal();
@@ -2000,7 +2245,7 @@
     function duplicateWorkout(id) {
       const orig = workouts.find(w => w.id === id);
       if (!orig) return;
-      const copy = JSON.parse(JSON.stringify(orig));
+      const copy = normalizePlan(JSON.parse(JSON.stringify(orig)));
       copy.id = 'plan-' + Date.now();
       copy.name = orig.name + ' (kopia)';
       workouts.unshift(copy);
@@ -2045,20 +2290,32 @@
 
     function buildTimeline(plan) {
       const steps = [];
+      const exercises = plan.exercises.map(ex => normalizeExercise(JSON.parse(JSON.stringify(ex))));
+      const firstEx = exercises[0];
+      const firstSetCfg = firstEx.setConfigs[0] || { reps: 0, weight: 0 };
+
       if (settings.prepTime > 0) {
         steps.push({
           type: 'prep',
           duration: settings.prepTime,
           exIndex: 0,
           setNum: 1,
-          totalSets: plan.exercises[0].sets,
-          exName: plan.exercises[0].name,
-          mode: plan.exercises[0].mode
+          totalSets: firstEx.sets,
+          exName: firstEx.name,
+          mode: firstEx.mode,
+          defaultReps: firstSetCfg.reps || 0,
+          defaultWeight: firstSetCfg.weight || 0
         });
       }
 
-      plan.exercises.forEach((ex, exIdx) => {
+      exercises.forEach((ex, exIdx) => {
+        const hasCustomWeights = ex.setConfigs.some(sc => (Number(sc.weight) || 0) > 0);
+        const hasVariedReps = ex.setConfigs.length > 1 &&
+          ex.setConfigs.some(sc => (Number(sc.reps) || 0) !== (Number(ex.setConfigs[0].reps) || 0));
+        const isPlanned = plan.id !== 'quick';
+
         for (let s = 1; s <= ex.sets; s++) {
+          const setCfg = ex.setConfigs[s - 1] || { reps: ex.defaultReps, weight: ex.defaultWeight };
           steps.push({
             type: 'work',
             duration: ex.mode === 'time' ? ex.work : 0,
@@ -2067,14 +2324,18 @@
             totalSets: ex.sets,
             exName: ex.name,
             mode: ex.mode,
-            defaultReps: ex.defaultReps || 0,
-            defaultWeight: ex.defaultWeight || 0
+            defaultReps: setCfg.reps || 0,
+            defaultWeight: setCfg.weight || 0,
+            usePlanWeight: isPlanned && hasCustomWeights,
+            usePlanReps: isPlanned && hasVariedReps
           });
 
           const isLastSetOfEx = (s === ex.sets);
-          const isLastEx = (exIdx === plan.exercises.length - 1);
+          const isLastEx = (exIdx === exercises.length - 1);
 
           if (!isLastSetOfEx) {
+            const nextCfg = ex.setConfigs[s] || { reps: 0, weight: 0 };
+            const nextW = nextCfg.weight > 0 ? ` • ${nextCfg.weight} kg` : '';
             steps.push({
               type: 'rest',
               duration: ex.rest,
@@ -2084,10 +2345,16 @@
               exName: ex.name,
               logTargetEx: ex.name,
               logTargetSet: s,
-              nextLabel: `${ex.name} — Seria ${s + 1}/${ex.sets}`
+              logTargetDefaultReps: setCfg.reps || 0,
+              logTargetDefaultWeight: setCfg.weight || 0,
+              usePlanWeight: isPlanned && hasCustomWeights,
+              usePlanReps: isPlanned && hasVariedReps,
+              nextLabel: `${ex.name} — Seria ${s + 1}/${ex.sets}${nextW}`
             });
           } else if (!isLastEx && ex.afterRest > 0) {
-            const nextEx = plan.exercises[exIdx + 1];
+            const nextEx = exercises[exIdx + 1];
+            const nextFirstCfg = nextEx.setConfigs[0] || { reps: 0, weight: 0 };
+            const nextW = nextFirstCfg.weight > 0 ? ` (${nextFirstCfg.weight} kg)` : '';
             steps.push({
               type: 'exrest',
               duration: ex.afterRest,
@@ -2097,7 +2364,11 @@
               exName: ex.name,
               logTargetEx: ex.name,
               logTargetSet: s,
-              nextLabel: `Następne ćwiczenie: ${nextEx.name}`
+              logTargetDefaultReps: setCfg.reps || 0,
+              logTargetDefaultWeight: setCfg.weight || 0,
+              usePlanWeight: isPlanned && hasCustomWeights,
+              usePlanReps: isPlanned && hasVariedReps,
+              nextLabel: `Następne ćwiczenie: ${nextEx.name}${nextW}`
             });
           } else if (isLastSetOfEx && isLastEx && !plan.skipLastRest && ex.afterRest > 0) {
             steps.push({
@@ -2109,6 +2380,10 @@
               exName: ex.name,
               logTargetEx: ex.name,
               logTargetSet: s,
+              logTargetDefaultReps: setCfg.reps || 0,
+              logTargetDefaultWeight: setCfg.weight || 0,
+              usePlanWeight: isPlanned && hasCustomWeights,
+              usePlanReps: isPlanned && hasVariedReps,
               nextLabel: 'Koniec treningu'
             });
           }
@@ -2150,28 +2425,32 @@
       tickInterval = setInterval(onTimerTick, 1000);
     }
 
-    function ensureLogEntry(exName, setNum, defaultReps, defaultWeight) {
+    function ensureLogEntry(exName, setNum, defaultReps, defaultWeight, usePlanWeight = false, usePlanReps = false) {
       let idx = session.logs.findIndex(l => l.exercise === exName && l.set === setNum);
       if (idx >= 0) return idx;
 
       // Smart prefill:
-      // - Reps: same set from last workout > previous set in this workout > default
-      // - Weight: previous set in this workout > same set from last workout > default
+      // - If the plan explicitly assigns weights/varied reps per set, respect them directly
+      // - Otherwise: reps (last workout > prev set > default), weight (prev set > last workout > default)
       const prevInSession = [...session.logs].reverse().find(l => l.exercise === exName);
       const lastHist = getLastResult(exName, setNum);
 
       let reps = defaultReps || 0;
-      if (lastHist) {
-        reps = lastHist.reps;
-      } else if (prevInSession) {
-        reps = prevInSession.reps;
+      if (!usePlanReps) {
+        if (lastHist) {
+          reps = lastHist.reps;
+        } else if (prevInSession) {
+          reps = prevInSession.reps;
+        }
       }
 
       let weight = defaultWeight || 0;
-      if (prevInSession) {
-        weight = prevInSession.weight;
-      } else if (lastHist) {
-        weight = lastHist.weight;
+      if (!usePlanWeight) {
+        if (prevInSession) {
+          weight = prevInSession.weight;
+        } else if (lastHist) {
+          weight = lastHist.weight;
+        }
       }
 
       session.logs.push({ exercise: exName, set: setNum, reps, weight });
@@ -2200,17 +2479,17 @@
       if (step.type === 'prep') {
         speakText(`Przygotuj się. ${step.exName}`);
       } else if (step.type === 'work') {
-        session.activeLogIdx = ensureLogEntry(step.exName, step.setNum, step.defaultReps, step.defaultWeight);
+        session.activeLogIdx = ensureLogEntry(step.exName, step.setNum, step.defaultReps, step.defaultWeight, !!step.usePlanWeight, !!step.usePlanReps);
         session.editLogIdx = session.activeLogIdx;
         beepWorkStart();
         speakText(`${step.exName}. Seria ${polishOrdinalFem(step.setNum)}`);
       } else if (step.type === 'rest') {
-        session.activeLogIdx = ensureLogEntry(step.logTargetEx, step.logTargetSet, 0, 0);
+        session.activeLogIdx = ensureLogEntry(step.logTargetEx, step.logTargetSet, step.logTargetDefaultReps || 0, step.logTargetDefaultWeight || 0, !!step.usePlanWeight, !!step.usePlanReps);
         session.editLogIdx = session.activeLogIdx;
         beepRestStart();
         speakText('Odpoczynek');
       } else if (step.type === 'exrest') {
-        session.activeLogIdx = ensureLogEntry(step.logTargetEx, step.logTargetSet, 0, 0);
+        session.activeLogIdx = ensureLogEntry(step.logTargetEx, step.logTargetSet, step.logTargetDefaultReps || 0, step.logTargetDefaultWeight || 0, !!step.usePlanWeight, !!step.usePlanReps);
         session.editLogIdx = session.activeLogIdx;
         beepRestStart();
         speakText(`Przerwa przed kolejnym ćwiczeniem. ${step.nextLabel}`);
@@ -2321,7 +2600,10 @@
       if (step.type === 'done') {
         setInfo.textContent = 'Wszystkie serie zakończone';
       } else {
-        setInfo.textContent = `Seria ${step.setNum} z ${step.totalSets}`;
+        const wPlan = ((step.type === 'work' || step.type === 'prep') && step.defaultWeight > 0)
+          ? ` • Plan: ${step.defaultWeight} kg`
+          : '';
+        setInfo.textContent = `Seria ${step.setNum} z ${step.totalSets}${wPlan}`;
       }
 
       // Progressive overload hint
@@ -2355,7 +2637,8 @@
       if (step.nextLabel) {
         nextEl.textContent = step.nextLabel;
       } else if (nextStep && nextStep.type === 'work') {
-        nextEl.textContent = `Następnie: ${nextStep.exName} (Seria ${nextStep.setNum})`;
+        const nextW = nextStep.defaultWeight > 0 ? ` • ${nextStep.defaultWeight} kg` : '';
+        nextEl.textContent = `Następnie: ${nextStep.exName} (Seria ${nextStep.setNum}${nextW})`;
       } else if (nextStep && (nextStep.type === 'rest' || nextStep.type === 'exrest')) {
         nextEl.textContent = `Następnie: Odpoczynek ${fmtTime(nextStep.duration)}`;
       } else {
@@ -3427,7 +3710,7 @@
           importedWorkouts.forEach(plan => {
             if (!plan || !plan.name || !Array.isArray(plan.exercises)) return;
             if (!existingPlanNames.has(plan.name.trim().toLowerCase())) {
-              workouts.push(plan);
+              workouts.push(normalizePlan(plan));
               existingPlanNames.add(plan.name.trim().toLowerCase());
               addedPlans++;
             }
