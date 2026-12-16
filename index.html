@@ -1156,11 +1156,11 @@
       </div>
 
       <div class="card">
-        <div class="card-title"><span>🔢 Automatyczne liczenie powtórzeń (Kamera)</span></div>
+        <div class="card-title"><span>🔢 Licznik powtórzeń góra–dół (Kamera)</span></div>
         <div class="row">
           <div class="label-group">
             <span class="label-main">Włącz licznik powtórzeń z kamery</span>
-            <span class="label-sub">Zlicza cykle ruchu w trybie na powtórzenia (100% offline)</span>
+            <span class="label-sub">Śledzi ruch góra–dół bez pauz, także z daleka (100% offline)</span>
           </div>
           <label class="switch">
             <input type="checkbox" id="s-rep-counter-enabled" onchange="onRepCounterSettingChange()" />
@@ -1172,7 +1172,7 @@
           <div class="row">
             <div class="label-group">
               <span class="label-main">Kamera do liczenia</span>
-              <span class="label-sub">Skieruj na gryf, hantle lub klatkę piersiową</span>
+              <span class="label-sub">Skieruj na siebie, gryf lub hantle</span>
             </div>
             <select id="s-rep-counter-cam" style="width:130px;" onchange="onRepCameraChange()">
               <option value="user">Przednia</option>
@@ -1182,24 +1182,25 @@
 
           <div class="row">
             <div class="label-group">
-              <span class="label-main">Czułość licznika</span>
-              <span class="label-sub">Wyższa = łapie mniejszy zakres ruchu</span>
+              <span class="label-main">Czułość i zasięg</span>
+              <span class="label-sub">Wyższa = łapie mniejszy ruch z większej odległości</span>
             </div>
-            <select id="s-rep-counter-sens" style="width:120px;" onchange="updateSettingsFromUI()">
-              <option value="low">Niska</option>
+            <select id="s-rep-counter-sens" style="width:145px;" onchange="updateSettingsFromUI()">
+              <option value="low">Niska (z bliska)</option>
               <option value="medium">Średnia</option>
-              <option value="high">Wysoka</option>
+              <option value="high">Wysoka (z daleka)</option>
+              <option value="ultra">Maksymalna (3–4 m)</option>
             </select>
           </div>
 
           <div class="row">
             <div class="label-group">
               <span class="label-main">Min. odstęp między powt.</span>
-              <span class="label-sub">Zapobiega podwójnemu liczeniu ruchu góra/dół</span>
+              <span class="label-sub">0.4 s pozwala liczyć szybkie ruchy bez pauzy</span>
             </div>
             <div class="stepper">
               <button onclick="adjSetting('repCounterCooldown', -0.1)">−</button>
-              <span class="val" id="s-rep-cd-val">1.1 s</span>
+              <span class="val" id="s-rep-cd-val">0.4 s</span>
               <button onclick="adjSetting('repCounterCooldown', 0.1)">+</button>
             </div>
           </div>
@@ -1221,7 +1222,7 @@
           </div>
           <div class="wave-meter-wrap" id="rep-meter-wrap"><div class="wave-meter-bar" id="rep-meter-bar"></div></div>
         </div>
-        <div class="status-box" id="rep-counter-status">Włącz tę opcję, aby aplikacja sama zliczała powtórzenia z kamery i wpisywała je do serii (w każdej chwili możesz je też poprawić przyciskami +/−).</div>
+        <div class="status-box" id="rep-counter-status">Włącz tę opcję, aby aplikacja śledziła ruch góra–dół z kamery (również przy szybkich powtórzeniach bez pauzy i z większej odległości).</div>
       </div>
 
       <div class="card">
@@ -1365,7 +1366,7 @@
   <!-- Hidden file input for Import & offscreen elements for Wave detection -->
   <input type="file" id="import-file-input" accept=".json,.csv,application/json,text/csv" style="display:none;" onchange="handleImportFile(event)" />
   <video id="hf-video" playsinline muted style="display:none;"></video>
-  <canvas id="hf-canvas" width="64" height="48" style="display:none;"></canvas>
+  <canvas id="hf-canvas" width="80" height="60" style="display:none;"></canvas>
 
   <script>
     // ============================
@@ -1393,8 +1394,8 @@
       motionRequireStart: true,
       repCounterEnabled: false,
       repCounterCamera: 'user', // 'user' | 'environment'
-      repCounterSensitivity: 'medium', // 'low' | 'medium' | 'high'
-      repCounterCooldown: 1.1, // seconds between counted reps
+      repCounterSensitivity: 'high', // 'low' | 'medium' | 'high' | 'ultra'
+      repCounterCooldown: 0.4, // seconds between counted reps (fast continuous reps supported)
       repCounterVoice: true
     };
 
@@ -1438,6 +1439,10 @@
     }
 
     let settings = Object.assign({}, DEFAULT_SETTINGS, loadJSON(KEYS.SETTINGS, DEFAULT_SETTINGS));
+    if (settings.repCounterCooldown === 1.1) {
+      settings.repCounterCooldown = 0.4;
+      saveJSON(KEYS.SETTINGS, settings);
+    }
     let workouts = loadJSON(KEYS.WORKOUTS, DEFAULT_WORKOUTS);
     let historyData = loadJSON(KEYS.HISTORY, []);
 
@@ -2613,7 +2618,7 @@
       document.getElementById('s-rep-counter-enabled').checked = !!settings.repCounterEnabled;
       document.getElementById('s-rep-counter-cam').value = settings.repCounterCamera || 'user';
       document.getElementById('s-rep-counter-sens').value = settings.repCounterSensitivity || 'medium';
-      document.getElementById('s-rep-cd-val').textContent = Number(settings.repCounterCooldown || 1.1).toFixed(1) + ' s';
+      document.getElementById('s-rep-cd-val').textContent = Number(settings.repCounterCooldown || 0.4).toFixed(1) + ' s';
       document.getElementById('s-rep-counter-voice').checked = settings.repCounterVoice !== false;
       refreshHandsFreeSettingsUI();
       refreshRepCounterSettingsUI();
@@ -2625,8 +2630,8 @@
       } else if (key === 'motionStillSec') {
         settings.motionStillSec = Math.max(1, Math.min(15, (Number(settings.motionStillSec) || 3) + delta));
       } else if (key === 'repCounterCooldown') {
-        const cur = Number(settings.repCounterCooldown) || 1.1;
-        settings.repCounterCooldown = Math.max(0.5, Math.min(2.5, Math.round((cur + delta) * 10) / 10));
+        const cur = Number(settings.repCounterCooldown) || 0.4;
+        settings.repCounterCooldown = Math.max(0.2, Math.min(2.0, Math.round((cur + delta) * 10) / 10));
       }
       saveJSON(KEYS.SETTINGS, settings);
       renderSettingsUI();
@@ -2685,13 +2690,16 @@
     let motionHasStarted = false;
     let motionStillSince = null;
 
-    // Rep Counter state
+    // Rep Counter state (Vertical Up-Down Centroid Tracker)
     let repTesting = false;
     let repTestTimer = null;
-    let repSmoothed = 0;
-    let repActiveTicks = 0;
-    let repInStroke = false;
+    let repEmaY = null;
+    let repExtremeY = null;
+    let repDir = 0; // 0 = init, -1 = moving UP (y decreasing), 1 = moving DOWN (y increasing)
+    let repHalfUp = false;
+    let repHalfDown = false;
     let repLastCountedAt = 0;
+    let repLastMotionAt = 0;
     let repArmedAt = 0;
     let autoRepCount = 0;
     let autoRepHasCounted = false;
@@ -2826,11 +2834,14 @@
     }
 
     function resetRepCounterState(isTest) {
-      repSmoothed = 0;
-      repActiveTicks = 0;
-      repInStroke = false;
+      repEmaY = null;
+      repExtremeY = null;
+      repDir = 0;
+      repHalfUp = false;
+      repHalfDown = false;
       repLastCountedAt = 0;
-      repArmedAt = Date.now() + (isTest ? 800 : 1500);
+      repLastMotionAt = 0;
+      repArmedAt = Date.now() + (isTest ? 600 : 1300);
       autoRepCount = 0;
       autoRepHasCounted = false;
     }
@@ -3092,6 +3103,9 @@
       const video = document.getElementById('hf-video');
       const canvas = document.getElementById('hf-canvas');
       const ctx = canvas.getContext('2d', { willReadFrequently: true });
+      const W = 80;
+      const H = 60;
+      const pixels = W * H;
 
       const waveThresholds = {
         low: { drop: 42, motion: 0.45 },
@@ -3100,43 +3114,53 @@
       };
 
       const motionThresholds = {
-        low: { pixel: 28, ratio: 0.08 },
-        medium: { pixel: 22, ratio: 0.045 },
-        high: { pixel: 16, ratio: 0.025 }
+        low: { pixel: 26, ratio: 0.075 },
+        medium: { pixel: 20, ratio: 0.042 },
+        high: { pixel: 15, ratio: 0.022 }
       };
 
+      // Tuned for long-range detection and continuous up-down cycles without pauses
       const repThresholds = {
-        low: { pixel: 26, high: 0.095, low: 0.032 },
-        medium: { pixel: 21, high: 0.055, low: 0.018 },
-        high: { pixel: 16, high: 0.032, low: 0.011 }
+        low: { pixel: 16, minEnergy: 110, minTravel: 0.13 },
+        medium: { pixel: 12, minEnergy: 55, minTravel: 0.085 },
+        high: { pixel: 9, minEnergy: 26, minTravel: 0.055 },
+        ultra: { pixel: 7, minEnergy: 15, minTravel: 0.038 }
       };
 
       waveLoopTimer = setInterval(() => {
         if (!video || video.readyState < 2) return;
         const now = Date.now();
 
-        ctx.drawImage(video, 0, 0, 64, 48);
-        const data = ctx.getImageData(0, 0, 64, 48).data;
-        const pixels = 64 * 48;
+        ctx.drawImage(video, 0, 0, W, H);
+        const data = ctx.getImageData(0, 0, W, H).data;
         const curLuma = new Uint8Array(pixels);
 
         let sumLuma = 0;
         let changedWave = 0;
         let changedMotion = 0;
-        let changedRep = 0;
+        let repEnergy = 0;
+        let repWeightedY = 0;
 
         const mCfg = motionThresholds[settings.motionSensitivity || 'medium'] || motionThresholds.medium;
-        const rCfg = repThresholds[settings.repCounterSensitivity || 'medium'] || repThresholds.medium;
+        const rCfg = repThresholds[settings.repCounterSensitivity || 'high'] || repThresholds.high;
 
-        for (let i = 0, p = 0; i < data.length; i += 4, p++) {
-          const l = (data[i] * 3 + data[i + 1] * 6 + data[i + 2]) / 10;
-          curLuma[p] = l;
-          sumLuma += l;
-          if (wavePrevFrame) {
-            const diff = Math.abs(l - wavePrevFrame[p]);
-            if (diff > 25) changedWave++;
-            if (diff > mCfg.pixel) changedMotion++;
-            if (diff > rCfg.pixel) changedRep++;
+        let p = 0;
+        let i = 0;
+        for (let y = 0; y < H; y++) {
+          for (let x = 0; x < W; x++, p++, i += 4) {
+            const l = (data[i] * 3 + data[i + 1] * 6 + data[i + 2]) / 10;
+            curLuma[p] = l;
+            sumLuma += l;
+            if (wavePrevFrame) {
+              const diff = Math.abs(l - wavePrevFrame[p]);
+              if (diff > 25) changedWave++;
+              if (diff > mCfg.pixel) changedMotion++;
+              if (diff > rCfg.pixel) {
+                const w = Math.min(diff - rCfg.pixel, 45);
+                repEnergy += w;
+                repWeightedY += y * w;
+              }
+            }
           }
         }
 
@@ -3148,58 +3172,106 @@
           return;
         }
 
-        // --- BRANCH 1: REP COUNTER ---
-        if (opts.reps) {
-          const rawRepRatio = changedRep / pixels;
-          repSmoothed = repSmoothed * 0.35 + rawRepRatio * 0.65;
-
-          if (opts.isTest && !opts.wave && !opts.motion) {
-            const level = Math.min(100, Math.round((repSmoothed / rCfg.high) * 70));
-            const bar = document.getElementById('rep-meter-bar');
-            if (bar) {
-              bar.style.width = Math.max(0, level) + '%';
-              bar.style.background = (repSmoothed >= rCfg.high) ? '#22c55e' : '#3b82f6';
-            }
+        // --- BRANCH 1: VERTICAL UP-DOWN REP COUNTER (ZERO PAUSE & LONG RANGE) ---
+        if (opts.reps && now >= repArmedAt) {
+          // If no movement for 2.6s, reset vertical anchor so next rep starts cleanly
+          if (repLastMotionAt > 0 && (now - repLastMotionAt > 2600)) {
+            repEmaY = null;
+            repExtremeY = null;
+            repDir = 0;
+            repHalfUp = false;
+            repHalfDown = false;
           }
 
-          if (now >= repArmedAt) {
-            const cdMs = Math.round((Number(settings.repCounterCooldown) || 1.1) * 1000);
-            if (repSmoothed >= rCfg.high) {
-              repActiveTicks++;
-              if (repActiveTicks >= 2) {
-                repInStroke = true;
+          if (repEnergy >= rCfg.minEnergy) {
+            repLastMotionAt = now;
+            const rawY = (repWeightedY / repEnergy) / (H - 1); // 0.0 (top) .. 1.0 (bottom)
+
+            if (repEmaY === null) {
+              repEmaY = rawY;
+              repExtremeY = rawY;
+            } else {
+              repEmaY = repEmaY * 0.42 + rawY * 0.58;
+            }
+
+            if (opts.isTest && !opts.wave && !opts.motion) {
+              const bar = document.getElementById('rep-meter-bar');
+              if (bar) {
+                // Show vertical position (higher bar = higher in frame)
+                const posPct = Math.max(5, Math.min(100, Math.round((1 - repEmaY) * 100)));
+                bar.style.width = posPct + '%';
+                bar.style.background = (repDir === -1) ? '#22c55e' : '#3b82f6';
               }
-            } else if (repSmoothed < rCfg.low) {
-              if (repInStroke && (now - repLastCountedAt >= cdMs)) {
-                repInStroke = false;
-                repActiveTicks = 0;
-                repLastCountedAt = now;
-                autoRepCount += 1;
-                autoRepHasCounted = true;
+            }
 
-                if (opts.isTest) {
-                  playTone(740, 0.08, 'sine', 0.2);
-                  if (settings.repCounterVoice !== false) speakText(String(autoRepCount));
-                  const st = document.getElementById('rep-counter-status');
-                  if (st) st.textContent = `🔢 Zliczone powtórzenia w teście: ${autoRepCount}`;
-                } else if (session && !session.paused && session.activeLogIdx >= 0) {
-                  const step = session.steps[session.idx];
-                  if (step && step.type === 'work' && step.mode === 'reps') {
-                    session.logs[session.activeLogIdx].reps = autoRepCount;
-                    const repInput = document.getElementById('t-log-reps');
-                    if (repInput) repInput.value = autoRepCount;
-                    const repBadgeText = document.getElementById('t-rep-badge-text');
-                    if (repBadgeText) repBadgeText.textContent = `🔢 Licznik: ${autoRepCount} powt.`;
+            const cdMs = Math.round((Number(settings.repCounterCooldown) || 0.4) * 1000);
+            let countedNow = false;
 
-                    if (settings.repCounterVoice !== false) {
-                      speakText(String(autoRepCount));
-                    } else {
-                      playTone(740, 0.07, 'sine', 0.16);
-                    }
+            if (repDir === 0) {
+              if (repExtremeY - repEmaY >= rCfg.minTravel) {
+                repDir = -1; // moving UP
+                repExtremeY = repEmaY;
+                repHalfUp = true;
+              } else if (repEmaY - repExtremeY >= rCfg.minTravel) {
+                repDir = 1; // moving DOWN
+                repExtremeY = repEmaY;
+                repHalfDown = true;
+              }
+            } else if (repDir === -1) {
+              // Currently going UP (smaller Y)
+              if (repEmaY < repExtremeY) {
+                repExtremeY = repEmaY;
+              } else if (repEmaY - repExtremeY >= rCfg.minTravel) {
+                // Reversed to DOWN
+                repDir = 1;
+                repExtremeY = repEmaY;
+                repHalfDown = true;
+                if (repHalfUp && repHalfDown && (now - repLastCountedAt >= cdMs)) {
+                  repHalfUp = false;
+                  countedNow = true;
+                }
+              }
+            } else if (repDir === 1) {
+              // Currently going DOWN (larger Y)
+              if (repEmaY > repExtremeY) {
+                repExtremeY = repEmaY;
+              } else if (repExtremeY - repEmaY >= rCfg.minTravel) {
+                // Reversed to UP
+                repDir = -1;
+                repExtremeY = repEmaY;
+                repHalfUp = true;
+                if (repHalfUp && repHalfDown && (now - repLastCountedAt >= cdMs)) {
+                  repHalfDown = false;
+                  countedNow = true;
+                }
+              }
+            }
+
+            if (countedNow) {
+              repLastCountedAt = now;
+              autoRepCount += 1;
+              autoRepHasCounted = true;
+
+              if (opts.isTest) {
+                playTone(740, 0.07, 'sine', 0.2);
+                if (settings.repCounterVoice !== false) speakText(String(autoRepCount));
+                const st = document.getElementById('rep-counter-status');
+                if (st) st.textContent = `🔢 Zliczone powtórzenia (góra–dół): ${autoRepCount}`;
+              } else if (session && !session.paused && session.activeLogIdx >= 0) {
+                const step = session.steps[session.idx];
+                if (step && step.type === 'work' && step.mode === 'reps') {
+                  session.logs[session.activeLogIdx].reps = autoRepCount;
+                  const repInput = document.getElementById('t-log-reps');
+                  if (repInput) repInput.value = autoRepCount;
+                  const repBadgeText = document.getElementById('t-rep-badge-text');
+                  if (repBadgeText) repBadgeText.textContent = `🔢 Licznik: ${autoRepCount} powt.`;
+
+                  if (settings.repCounterVoice !== false) {
+                    speakText(String(autoRepCount));
+                  } else {
+                    playTone(740, 0.06, 'sine', 0.16);
                   }
                 }
-              } else {
-                repActiveTicks = 0;
               }
             }
           }
@@ -3251,7 +3323,7 @@
         // --- BRANCH 3: MOTION / STILLNESS TO REST ---
         if (opts.motion && now >= waveCooldownUntil) {
           const rawRatio = changedMotion / pixels;
-          motionSmoothed = motionSmoothed * 0.4 + rawRatio * 0.6;
+          motionSmoothed = motionSmoothed * 0.55 + rawRatio * 0.45;
           const isMoving = motionSmoothed >= mCfg.ratio;
           const targetSec = Math.max(1, Number(settings.motionStillSec) || 3);
 
@@ -3272,7 +3344,7 @@
           if (!motionHasStarted) {
             if (isMoving) {
               motionActiveTicks++;
-              if (motionActiveTicks >= 4) {
+              if (motionActiveTicks >= 6) {
                 motionHasStarted = true;
                 motionStillSince = null;
                 if (stEl) stEl.textContent = `📹 Wykryto ruch! Teraz zatrzymaj się na ${targetSec} s...`;
@@ -3312,7 +3384,7 @@
             }
           }
         }
-      }, 100);
+      }, 60);
     }
 
     function stopWaveLoopOnly() {
@@ -3338,9 +3410,11 @@
       motionActiveTicks = 0;
       motionHasStarted = false;
       motionStillSince = null;
-      repSmoothed = 0;
-      repActiveTicks = 0;
-      repInStroke = false;
+      repEmaY = null;
+      repExtremeY = null;
+      repDir = 0;
+      repHalfUp = false;
+      repHalfDown = false;
     }
 
     function stopAllHandsFree() {
