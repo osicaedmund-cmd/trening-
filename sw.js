@@ -1,4 +1,4 @@
-const CACHE_NAME = 'interwal-offline-v6';
+const CACHE_NAME = 'interwal-offline-v7';
 const OFFLINE_ASSETS = [
   './',
   './index.html'

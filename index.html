@@ -573,9 +573,9 @@
       font-weight: 600;
     }
 
-    /* Per-set weight & reps editor inside Workout modal */
+    /* Per-set weight, rep-range, warmup & reorder editor inside Workout modal */
     .sets-editor-box {
-      background: rgba(15, 23, 42, 0.52);
+      background: rgba(15, 23, 42, 0.56);
       border: 1px solid var(--border);
       border-radius: 12px;
       padding: 10px;
@@ -588,12 +588,27 @@
       align-items: center;
       gap: 8px;
       margin-bottom: 8px;
+      flex-wrap: wrap;
     }
 
     .sets-editor-title {
       font-size: 0.78rem;
       font-weight: 700;
       color: #cbd5e1;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .sets-warmup-count {
+      color: #fcd34d;
+      font-size: 0.72rem;
+      background: rgba(245, 158, 11, 0.16);
+      border: 1px solid rgba(245, 158, 11, 0.35);
+      padding: 1px 6px;
+      border-radius: 999px;
+      font-weight: 700;
     }
 
     .btn-copy-s1 {
@@ -612,94 +627,194 @@
       transform: scale(0.95);
     }
 
-    .sets-col-headers,
-    .set-row {
-      display: grid;
-      grid-template-columns: 34px 1fr 1fr 1fr 30px;
-      gap: 5px;
-      align-items: center;
-    }
-
     .sets-col-headers {
-      font-size: 0.64rem;
+      display: grid;
+      grid-template-columns: 1fr 1fr 1fr;
+      gap: 6px;
+      font-size: 0.62rem;
       font-weight: 700;
       color: var(--muted);
       text-transform: uppercase;
-      margin-bottom: 5px;
-      padding: 0 1px;
-    }
-
-    .sets-col-headers span:nth-child(2),
-    .sets-col-headers span:nth-child(3),
-    .sets-col-headers span:nth-child(4) {
       text-align: center;
+      margin-bottom: 6px;
+      padding: 0 6px;
     }
 
-    .set-row {
+    .set-row-card {
+      background: rgba(30, 41, 59, 0.72);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 11px;
+      padding: 7px;
+      margin-bottom: 7px;
+      transition: background 0.15s ease, border-color 0.15s ease, transform 0.15s ease;
+    }
+
+    .set-row-card.is-warmup {
+      background: rgba(245, 158, 11, 0.13);
+      border-color: rgba(245, 158, 11, 0.5);
+    }
+
+    .set-row-card.set-just-moved {
+      box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.7);
+    }
+
+    .set-row-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 6px;
       margin-bottom: 6px;
     }
 
-    .set-row:last-of-type {
-      margin-bottom: 0;
-    }
-
-    .set-row-label {
-      font-size: 0.78rem;
+    .set-type-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      border-radius: 999px;
+      border: 1px solid rgba(148, 163, 184, 0.35);
+      background: rgba(51, 65, 85, 0.8);
+      color: #f8fafc;
+      font-size: 0.74rem;
       font-weight: 800;
-      color: #e2e8f0;
+      padding: 3px 9px;
+      cursor: pointer;
       white-space: nowrap;
     }
 
-    .set-row input[type="number"] {
-      padding: 7px 3px;
-      text-align: center;
-      font-weight: 700;
-      font-size: 0.88rem;
-      border-radius: 9px;
-      min-width: 0;
-      -moz-appearance: textfield;
+    .set-type-btn.is-warmup {
+      background: rgba(245, 158, 11, 0.24);
+      border-color: rgba(245, 158, 11, 0.75);
+      color: #fde68a;
     }
 
+    .set-type-btn:active {
+      transform: scale(0.95);
+    }
+
+    .set-row-actions {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .set-move-btn,
     .set-del-btn {
-      width: 30px;
-      height: 32px;
-      border-radius: 9px;
-      border: 1px solid rgba(239, 68, 68, 0.28);
-      background: rgba(239, 68, 68, 0.14);
-      color: #fca5a5;
-      font-size: 0.9rem;
-      font-weight: 700;
+      width: 28px;
+      height: 26px;
+      border-radius: 7px;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      background: rgba(15, 23, 42, 0.65);
+      color: #e2e8f0;
+      font-size: 0.82rem;
+      font-weight: 800;
       cursor: pointer;
       display: grid;
       place-items: center;
       padding: 0;
+      line-height: 1;
     }
 
+    .set-del-btn {
+      border-color: rgba(239, 68, 68, 0.32);
+      background: rgba(239, 68, 68, 0.14);
+      color: #fca5a5;
+    }
+
+    .set-move-btn:active,
     .set-del-btn:active {
       transform: scale(0.92);
     }
 
+    .set-move-btn:disabled,
     .set-del-btn:disabled {
-      opacity: 0.3;
+      opacity: 0.28;
       cursor: default;
     }
 
-    .btn-add-set {
+    .set-row-inputs {
+      display: grid;
+      grid-template-columns: 1fr 1fr 1fr;
+      gap: 6px;
+      align-items: center;
+    }
+
+    .set-row-inputs input[type="number"],
+    .set-row-inputs input[type="text"] {
+      padding: 7px 4px;
+      text-align: center;
+      font-weight: 700;
+      font-size: 0.9rem;
+      border-radius: 8px;
+      min-width: 0;
       width: 100%;
+      -moz-appearance: textfield;
+    }
+
+    .set-row-card.is-warmup .set-row-inputs input[type="number"],
+    .set-row-card.is-warmup .set-row-inputs input[type="text"] {
+      border-color: rgba(245, 158, 11, 0.35);
+      background: rgba(15, 23, 42, 0.72);
+    }
+
+    .sets-add-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
       margin-top: 8px;
-      padding: 9px 12px;
+    }
+
+    .btn-add-set,
+    .btn-add-warmup {
+      width: 100%;
+      margin-top: 0;
+      padding: 9px 8px;
       border-radius: 10px;
-      border: 1px dashed rgba(34, 197, 94, 0.5);
-      background: rgba(34, 197, 94, 0.12);
-      color: #86efac;
-      font-size: 0.85rem;
+      font-size: 0.8rem;
       font-weight: 700;
       cursor: pointer;
+      white-space: nowrap;
+    }
+
+    .btn-add-set {
+      border: 1px dashed rgba(34, 197, 94, 0.55);
+      background: rgba(34, 197, 94, 0.12);
+      color: #86efac;
+    }
+
+    .btn-add-warmup {
+      border: 1px dashed rgba(245, 158, 11, 0.65);
+      background: rgba(245, 158, 11, 0.12);
+      color: #fcd34d;
     }
 
     .btn-add-set:active {
       transform: scale(0.98);
-      background: rgba(34, 197, 94, 0.2);
+      background: rgba(34, 197, 94, 0.22);
+    }
+
+    .btn-add-warmup:active {
+      transform: scale(0.98);
+      background: rgba(245, 158, 11, 0.22);
+    }
+
+    .warmup-pill-sm {
+      display: inline-flex;
+      align-items: center;
+      background: rgba(245, 158, 11, 0.2);
+      border: 1px solid rgba(245, 158, 11, 0.45);
+      color: #fcd34d;
+      border-radius: 6px;
+      padding: 1px 6px;
+      font-size: 0.7rem;
+      font-weight: 800;
+      margin-right: 4px;
+    }
+
+    .history-set-row.is-warmup {
+      background: rgba(245, 158, 11, 0.08);
+      border-radius: 8px;
+      padding: 5px 6px;
+      margin: 2px 0;
     }
 
     /* Fullscreen Active Timer Overlay */
@@ -748,6 +863,7 @@
 
     .phase-prep { background: linear-gradient(180deg, #d97706, #b45309) !important; }
     .phase-work { background: linear-gradient(180deg, #16a34a, #15803d) !important; }
+    .phase-warmup { background: linear-gradient(180deg, #ea580c, #c2410c) !important; }
     .phase-rest { background: linear-gradient(180deg, #2563eb, #1d4ed8) !important; }
     .phase-exrest { background: linear-gradient(180deg, #7c3aed, #6d28d9) !important; }
     .phase-done { background: linear-gradient(180deg, #0f172a, #1e293b) !important; }
@@ -885,6 +1001,18 @@
       background: #38bdf8;
       border-color: #38bdf8;
       color: #082f49;
+    }
+
+    .log-set-pill.warmup {
+      border-color: rgba(251, 191, 36, 0.65);
+      background: rgba(245, 158, 11, 0.22);
+      color: #fde68a;
+    }
+
+    .log-set-pill.warmup.active {
+      background: #f59e0b;
+      border-color: #f59e0b;
+      color: #451a03;
     }
 
     .log-grid {
@@ -1085,7 +1213,7 @@
     }
 
     .timer-controls,
-    #t-add15-btn,
+    #t-rest-controls-box,
     #t-finish-set-btn {
       flex-shrink: 0;
     }
@@ -1849,9 +1977,58 @@
       if (k in settings) delete settings[k];
     });
     saveJSON(KEYS.SETTINGS, settings);
+    function parseRepTarget(raw) {
+      if (raw === undefined || raw === null) {
+        return { text: '0', min: 0, max: 0, isRange: false, defaultLog: 0 };
+      }
+      const s = String(raw).trim();
+      if (!s) return { text: '0', min: 0, max: 0, isRange: false, defaultLog: 0 };
+
+      // Accept ranges like "8-12", "8 - 12", "8–12", "8—12", "8 do 12"
+      const rangeMatch = s.match(/^(\d+)\s*(?:[-–—]|do)\s*(\d+)$/i);
+      if (rangeMatch) {
+        let a = Math.max(0, parseInt(rangeMatch[1], 10) || 0);
+        let b = Math.max(0, parseInt(rangeMatch[2], 10) || 0);
+        if (a > b) { const tmp = a; a = b; b = tmp; }
+        if (a === b) {
+          return { text: String(a), min: a, max: a, isRange: false, defaultLog: a };
+        }
+        return { text: `${a}-${b}`, min: a, max: b, isRange: true, defaultLog: a };
+      }
+
+      const numMatch = s.match(/^\d+$/);
+      if (numMatch) {
+        const n = Math.max(0, parseInt(s, 10) || 0);
+        return { text: String(n), min: n, max: n, isRange: false, defaultLog: n };
+      }
+
+      // Allow custom text like "max" / "AMRAP" without crashing
+      return { text: s, min: 0, max: 0, isRange: false, defaultLog: 0 };
+    }
+
+    function getSetDisplayMeta(setConfigs) {
+      const list = Array.isArray(setConfigs) ? setConfigs : [];
+      const totalWarmup = list.filter(sc => !!(sc && sc.warmup)).length;
+      const totalWork = list.length - totalWarmup;
+      let wIdx = 0;
+      let sIdx = 0;
+      const items = list.map(sc => {
+        const isWarmup = !!(sc && sc.warmup);
+        if (isWarmup) {
+          wIdx++;
+          return { isWarmup: true, label: `R${wIdx}`, num: wIdx, total: totalWarmup };
+        }
+        sIdx++;
+        return { isWarmup: false, label: `S${sIdx}`, num: sIdx, total: totalWork };
+      });
+      return { items, totalWarmup, totalWork };
+    }
+
     function normalizeExercise(ex) {
       const safe = ex || {};
-      const fallbackReps = Math.max(0, parseInt(safe.defaultReps, 10) || 0);
+      const fallbackReps = (safe.defaultReps !== undefined && safe.defaultReps !== null && String(safe.defaultReps).trim() !== '')
+        ? safe.defaultReps
+        : 0;
       const fallbackWeight = Math.max(0, parseFloat(String(safe.defaultWeight ?? 0).replace(',', '.')) || 0);
       const fallbackRest = Math.max(5, parseInt(safe.rest, 10) || 60);
       let setConfigs = [];
@@ -1859,28 +2036,36 @@
       if (Array.isArray(safe.setConfigs) && safe.setConfigs.length > 0) {
         setConfigs = safe.setConfigs.map(sc => {
           const rRaw = sc && sc.rest !== undefined && sc.rest !== null && sc.rest !== '' ? parseInt(sc.rest, 10) : fallbackRest;
+          const repSource = (sc && sc.repsRange !== undefined && sc.repsRange !== null && String(sc.repsRange).trim() !== '')
+            ? sc.repsRange
+            : (sc && sc.reps !== undefined ? sc.reps : fallbackReps);
+          const repInfo = parseRepTarget(repSource);
           return {
-            reps: Math.max(0, parseInt(sc && sc.reps, 10) || 0),
+            reps: repInfo.defaultLog,
+            repsRange: repInfo.text,
             weight: Math.max(0, parseFloat(String(sc && sc.weight !== undefined ? sc.weight : 0).replace(',', '.')) || 0),
-            rest: Math.max(5, isNaN(rRaw) ? fallbackRest : rRaw)
+            rest: Math.max(5, isNaN(rRaw) ? fallbackRest : rRaw),
+            warmup: !!(sc && sc.warmup)
           };
         });
       } else {
         const count = Math.max(1, Math.min(30, parseInt(safe.sets, 10) || 1));
+        const repInfo = parseRepTarget(fallbackReps);
         for (let s = 0; s < count; s++) {
-          setConfigs.push({ reps: fallbackReps, weight: fallbackWeight, rest: fallbackRest });
+          setConfigs.push({ reps: repInfo.defaultLog, repsRange: repInfo.text, weight: fallbackWeight, rest: fallbackRest, warmup: false });
         }
       }
 
+      const firstWork = setConfigs.find(sc => !sc.warmup) || setConfigs[0];
       safe.name = (safe.name || 'Ćwiczenie').trim() || 'Ćwiczenie';
       safe.mode = safe.mode === 'time' ? 'time' : 'reps';
       safe.work = Math.max(5, parseInt(safe.work, 10) || 45);
-      safe.rest = setConfigs[0].rest || fallbackRest;
+      safe.rest = firstWork.rest || fallbackRest;
       safe.afterRest = Math.max(0, parseInt(safe.afterRest, 10) || 0);
       safe.setConfigs = setConfigs;
       safe.sets = setConfigs.length;
-      safe.defaultReps = setConfigs[0].reps;
-      safe.defaultWeight = setConfigs[0].weight;
+      safe.defaultReps = firstWork.reps;
+      safe.defaultWeight = firstWork.weight;
       return safe;
     }
 
@@ -2247,7 +2432,9 @@
     // ============================
     function formatExerciseWeightSummary(ex) {
       const cfg = normalizeExercise(Object.assign({}, ex));
-      const weights = cfg.setConfigs.map(sc => Number(sc.weight) || 0);
+      const workingSets = cfg.setConfigs.filter(sc => !sc.warmup);
+      const pool = workingSets.length > 0 ? workingSets : cfg.setConfigs;
+      const weights = pool.map(sc => Number(sc.weight) || 0);
       if (!weights.some(w => w > 0)) return '';
       const allEqual = weights.every(w => w === weights[0]);
       if (allEqual) return ` • ${weights[0]} kg`;
@@ -2255,6 +2442,17 @@
       const minW = Math.min(...weights);
       const maxW = Math.max(...weights);
       return ` • ${minW}–${maxW} kg`;
+    }
+
+    function formatExerciseRepRangeSummary(ex) {
+      const cfg = normalizeExercise(Object.assign({}, ex));
+      const workingSets = cfg.setConfigs.filter(sc => !sc.warmup);
+      const pool = workingSets.length > 0 ? workingSets : cfg.setConfigs;
+      const hasRange = pool.some(sc => parseRepTarget(sc.repsRange).isRange);
+      if (!hasRange) return '';
+      const unique = [...new Set(pool.map(sc => sc.repsRange).filter(t => t && t !== '0'))];
+      if (!unique.length) return '';
+      return ` × ${unique.length === 1 ? unique[0] : unique.slice(0, 4).join('/')}`;
     }
 
     function formatExerciseRestSummary(ex) {
@@ -2301,16 +2499,29 @@
     }
 
     function renderWorkoutCardInner(plan, isGrouped) {
-      const totalSets = plan.exercises.reduce((s, e) => s + normalizeExercise(Object.assign({}, e)).sets, 0);
+      let totalWorkSets = 0;
+      let totalWarmupSets = 0;
       const exSummary = plan.exercises.map(rawE => {
         const e = normalizeExercise(Object.assign({}, rawE));
+        const meta = getSetDisplayMeta(e.setConfigs);
+        totalWorkSets += meta.totalWork;
+        totalWarmupSets += meta.totalWarmup;
         const wInfo = formatExerciseWeightSummary(e);
         const rInfo = formatExerciseRestSummary(e);
+        const repInfo = formatExerciseRepRangeSummary(e);
+        const warmTxt = meta.totalWarmup > 0
+          ? `<span style="color:#fcd34d;font-weight:700;">${meta.totalWarmup}R</span> + `
+          : '';
+        const workLabel = meta.totalWork > 0 ? polishSetsLabel(meta.totalWork) : '0 serii';
         const detail = e.mode === 'reps'
-          ? `${polishSetsLabel(e.sets)}${wInfo}`
-          : `${e.sets}× ${fmtTime(e.work)}${wInfo}`;
+          ? `${warmTxt}${workLabel}${repInfo}${wInfo}`
+          : `${warmTxt}${meta.totalWork}× ${fmtTime(e.work)}${wInfo}`;
         return `• <strong>${escapeHtml(e.name)}</strong> (${detail}, ${rInfo})`;
       }).join('<br>');
+      const totalSets = totalWorkSets + totalWarmupSets;
+      const warmupBadge = totalWarmupSets > 0
+        ? `<span class="pill pill-amber">${totalWarmupSets} rozgrz.</span>`
+        : '';
 
       const dayPill = plan.dayLabel
         ? `<span class="pill pill-amber">${escapeHtml(plan.dayLabel)}</span>`
@@ -2326,7 +2537,8 @@
               </h3>
               <div style="display:flex;gap:6px;flex-wrap:wrap;">
                 <span class="pill pill-green">${plan.exercises.length} ćw.</span>
-                <span class="pill pill-blue">${polishSetsLabel(totalSets)}</span>
+                ${warmupBadge}
+                <span class="pill pill-blue">${totalWarmupSets > 0 ? polishSetsLabel(totalWorkSets) : polishSetsLabel(totalSets)}</span>
                 <span class="pill">${estimatePlanDuration(plan)}</span>
               </div>
             </div>
@@ -2483,6 +2695,8 @@
     let editingPlanId = null;
     let editorExercises = [];
 
+    let lastMovedSet = null;
+
     function makeDefaultEditorExercise(name = 'Ćwiczenie 1') {
       return normalizeExercise({
         name,
@@ -2491,9 +2705,9 @@
         rest: 60,
         afterRest: 90,
         setConfigs: [
-          { reps: 10, weight: 0, rest: 60 },
-          { reps: 10, weight: 0, rest: 60 },
-          { reps: 10, weight: 0, rest: 60 }
+          { reps: 10, repsRange: '10', weight: 0, rest: 60, warmup: false },
+          { reps: 10, repsRange: '10', weight: 0, rest: 60, warmup: false },
+          { reps: 10, repsRange: '10', weight: 0, rest: 60, warmup: false }
         ]
       });
     }
@@ -2504,6 +2718,7 @@
 
     function openWorkoutModal(planId = null, prefillGroup = '') {
       editingPlanId = planId;
+      lastMovedSet = null;
       refreshPlanGroupsDatalist();
       const modal = document.getElementById('workout-modal');
       if (planId) {
@@ -2525,6 +2740,7 @@
     }
 
     function closeWorkoutModal() {
+      lastMovedSet = null;
       document.getElementById('workout-modal').classList.remove('open');
     }
 
@@ -2562,8 +2778,62 @@
         showToast('Maksymalnie 30 serii na ćwiczenie');
         return;
       }
-      const last = ex.setConfigs[ex.setConfigs.length - 1] || { reps: 10, weight: 0, rest: 60 };
-      ex.setConfigs.push({ reps: last.reps, weight: last.weight, rest: last.rest });
+      const lastWork = [...ex.setConfigs].reverse().find(sc => !sc.warmup);
+      const ref = lastWork || ex.setConfigs[ex.setConfigs.length - 1] || { reps: 10, repsRange: '10', weight: 0, rest: 60 };
+      ex.setConfigs.push({ reps: ref.reps, repsRange: ref.repsRange || String(ref.reps || 10), weight: ref.weight, rest: ref.rest, warmup: false });
+      normalizeExercise(ex);
+      renderEditorExercises();
+    }
+
+    function addEditorWarmupSet(exIdx) {
+      syncEditorInputs();
+      const ex = editorExercises[exIdx];
+      if (!ex) return;
+      if (ex.setConfigs.length >= 30) {
+        showToast('Maksymalnie 30 serii na ćwiczenie');
+        return;
+      }
+      let lastWarmIdx = -1;
+      for (let s = 0; s < ex.setConfigs.length; s++) {
+        if (ex.setConfigs[s].warmup) lastWarmIdx = s;
+      }
+      let newWarm;
+      if (lastWarmIdx >= 0) {
+        const prev = ex.setConfigs[lastWarmIdx];
+        newWarm = { reps: prev.reps, repsRange: prev.repsRange || '10-12', weight: prev.weight, rest: prev.rest, warmup: true };
+      } else {
+        const firstWork = ex.setConfigs.find(sc => !sc.warmup) || ex.setConfigs[0];
+        const baseW = Number(firstWork && firstWork.weight) || 0;
+        const suggestedW = baseW > 0 ? Math.max(0, Math.round((baseW * 0.5) / 2.5) * 2.5) : 0;
+        newWarm = { reps: 10, repsRange: '10-12', weight: suggestedW, rest: 60, warmup: true };
+      }
+      const insertPos = lastWarmIdx + 1;
+      ex.setConfigs.splice(insertPos, 0, newWarm);
+      lastMovedSet = { exIdx, setIdx: insertPos, at: Date.now() };
+      normalizeExercise(ex);
+      renderEditorExercises();
+      showToast('🔥 Dodano serię rozgrzewkową');
+    }
+
+    function toggleSetWarmup(exIdx, setIdx) {
+      syncEditorInputs();
+      const ex = editorExercises[exIdx];
+      if (!ex || !ex.setConfigs[setIdx]) return;
+      ex.setConfigs[setIdx].warmup = !ex.setConfigs[setIdx].warmup;
+      normalizeExercise(ex);
+      renderEditorExercises();
+    }
+
+    function moveEditorSet(exIdx, setIdx, dir) {
+      syncEditorInputs();
+      const ex = editorExercises[exIdx];
+      if (!ex) return;
+      const target = setIdx + dir;
+      if (target < 0 || target >= ex.setConfigs.length) return;
+      const tmp = ex.setConfigs[setIdx];
+      ex.setConfigs[setIdx] = ex.setConfigs[target];
+      ex.setConfigs[target] = tmp;
+      lastMovedSet = { exIdx, setIdx: target, at: Date.now() };
       normalizeExercise(ex);
       renderEditorExercises();
     }
@@ -2585,11 +2855,15 @@
       syncEditorInputs();
       const ex = editorExercises[exIdx];
       if (!ex || ex.setConfigs.length <= 1) return;
-      const first = ex.setConfigs[0];
-      ex.setConfigs = ex.setConfigs.map(() => ({ reps: first.reps, weight: first.weight, rest: first.rest }));
+      const firstWork = ex.setConfigs.find(sc => !sc.warmup);
+      const ref = firstWork || ex.setConfigs[0];
+      ex.setConfigs = ex.setConfigs.map(sc => {
+        if (firstWork && sc.warmup) return sc; // preserve warmup sets!
+        return { reps: ref.reps, repsRange: ref.repsRange || String(ref.reps || 0), weight: ref.weight, rest: ref.rest, warmup: sc.warmup };
+      });
       normalizeExercise(ex);
       renderEditorExercises();
-      showToast('Skopiowano powt., ciężar i przerwę z S1');
+      showToast(firstWork ? 'Skopiowano S1 na serie robocze' : 'Skopiowano dane z pierwszej serii');
     }
 
     function syncEditorInputs() {
@@ -2610,11 +2884,18 @@
           const repsEl = document.getElementById(`ed-set-reps-${i}-${s}`);
           const wtEl = document.getElementById(`ed-set-weight-${i}-${s}`);
           const restEl = document.getElementById(`ed-set-rest-${i}-${s}`);
-          const rVal = repsEl ? Math.max(0, parseInt(repsEl.value, 10) || 0) : (currentSets[s].reps || 0);
+          const rawReps = repsEl ? repsEl.value : (currentSets[s].repsRange || currentSets[s].reps || 0);
+          const repInfo = parseRepTarget(rawReps);
           const wRaw = wtEl ? wtEl.value.replace(',', '.').trim() : String(currentSets[s].weight || 0);
           const wVal = Math.max(0, parseFloat(wRaw) || 0);
           const restVal = restEl ? Math.max(5, parseInt(restEl.value, 10) || 60) : (currentSets[s].rest || 60);
-          updatedSets.push({ reps: rVal, weight: wVal, rest: restVal });
+          updatedSets.push({
+            reps: repInfo.defaultLog,
+            repsRange: repInfo.text,
+            weight: wVal,
+            rest: restVal,
+            warmup: !!currentSets[s].warmup
+          });
         }
         if (updatedSets.length > 0) ex.setConfigs = updatedSets;
         normalizeExercise(ex);
@@ -2623,24 +2904,43 @@
 
     function renderEditorExercises() {
       const container = document.getElementById('ed-exercises-container');
+      const now = Date.now();
       container.innerHTML = editorExercises.map((rawEx, i) => {
         const ex = normalizeExercise(rawEx);
-        const setRowsHtml = ex.setConfigs.map((sc, s) => `
-          <div class="set-row">
-            <span class="set-row-label">S${s + 1}</span>
-            <input type="number" id="ed-set-reps-${i}-${s}" inputmode="numeric" value="${sc.reps}" min="0" step="1" onfocus="this.select()" />
-            <input type="number" id="ed-set-weight-${i}-${s}" inputmode="decimal" value="${sc.weight}" min="0" step="0.5" onfocus="this.select()" />
-            <input type="number" id="ed-set-rest-${i}-${s}" inputmode="numeric" value="${sc.rest}" min="5" step="5" onfocus="this.select()" />
-            <button type="button" class="set-del-btn" title="Usuń serię ${s + 1}" ${ex.setConfigs.length <= 1 ? 'disabled' : ''} onclick="removeEditorSet(${i}, ${s})">✕</button>
-          </div>
-        `).join('');
+        const meta = getSetDisplayMeta(ex.setConfigs);
+        const setRowsHtml = ex.setConfigs.map((sc, s) => {
+          const m = meta.items[s];
+          const isFlash = lastMovedSet && lastMovedSet.exIdx === i && lastMovedSet.setIdx === s && (now - lastMovedSet.at < 900);
+          const typeBtnText = m.isWarmup ? `🔥 ${m.label} • Rozgrz.` : `${m.label} • Robocza`;
+          return `
+          <div class="set-row-card ${m.isWarmup ? 'is-warmup' : ''} ${isFlash ? 'set-just-moved' : ''}">
+            <div class="set-row-top">
+              <button type="button" class="set-type-btn ${m.isWarmup ? 'is-warmup' : ''}" title="Kliknij, aby przełączyć: rozgrzewkowa / robocza" onclick="toggleSetWarmup(${i}, ${s})">${typeBtnText}</button>
+              <div class="set-row-actions">
+                <button type="button" class="set-move-btn" title="Przesuń serię wyżej" ${s === 0 ? 'disabled' : ''} onclick="moveEditorSet(${i}, ${s}, -1)">↑</button>
+                <button type="button" class="set-move-btn" title="Przesuń serię niżej" ${s === ex.setConfigs.length - 1 ? 'disabled' : ''} onclick="moveEditorSet(${i}, ${s}, 1)">↓</button>
+                <button type="button" class="set-del-btn" title="Usuń serię ${m.label}" ${ex.setConfigs.length <= 1 ? 'disabled' : ''} onclick="removeEditorSet(${i}, ${s})">✕</button>
+              </div>
+            </div>
+            <div class="set-row-inputs">
+              <input type="text" id="ed-set-reps-${i}-${s}" value="${escapeAttr(sc.repsRange)}" placeholder="np. 8-12" autocomplete="off" onfocus="this.select()" />
+              <input type="number" id="ed-set-weight-${i}-${s}" inputmode="decimal" value="${sc.weight}" min="0" step="0.5" onfocus="this.select()" />
+              <input type="number" id="ed-set-rest-${i}-${s}" inputmode="numeric" value="${sc.rest}" min="5" step="5" onfocus="this.select()" />
+            </div>
+          </div>`;
+        }).join('');
+
+        const headerWarmup = meta.totalWarmup > 0 ? `<span class="sets-warmup-count">${meta.totalWarmup} rozgrz.</span>` : '';
+        const cardCountLabel = meta.totalWarmup > 0
+          ? `${meta.totalWarmup}R + ${polishSetsLabel(meta.totalWork)}`
+          : polishSetsLabel(ex.setConfigs.length);
 
         return `
         <div class="ex-editor-card">
           <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
-            <div style="display:flex;align-items:center;gap:6px;">
+            <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
               <span class="pill pill-blue">#${i + 1}</span>
-              <span class="pill">${polishSetsLabel(ex.setConfigs.length)}</span>
+              <span class="pill">${cardCountLabel}</span>
             </div>
             <div class="btn-row">
               <button type="button" class="btn btn-sm" onclick="moveEditorExercise(${i}, -1)">↑</button>
@@ -2676,19 +2976,23 @@
 
           <div class="sets-editor-box">
             <div class="sets-editor-head">
-              <span class="sets-editor-title">Serie, ciężar i przerwa (${ex.setConfigs.length})</span>
-              ${ex.setConfigs.length > 1 ? `<button type="button" class="btn-copy-s1" onclick="copyFirstSetToAll(${i})">↻ Kopiuj z S1</button>` : ''}
+              <span class="sets-editor-title">
+                <span>Serie, ciężar i przerwa (${ex.setConfigs.length})</span>
+                ${headerWarmup}
+              </span>
+              ${meta.totalWork > 1 ? `<button type="button" class="btn-copy-s1" onclick="copyFirstSetToAll(${i})">↻ Kopiuj z S1</button>` : ''}
             </div>
             <div class="sets-col-headers">
-              <span>Seria</span>
-              <span>${ex.mode === 'time' ? 'Powt.' : 'Powt.'}</span>
-              <span>kg</span>
+              <span>Powt. / zakres</span>
+              <span>Ciężar (kg)</span>
               <span>Przerwa (s)</span>
-              <span></span>
             </div>
             ${setRowsHtml}
-            <button type="button" class="btn-add-set" onclick="addEditorSet(${i})">+ Dodaj serię (${ex.setConfigs.length + 1})</button>
-            <div class="sets-editor-note">ℹ️ Ostatnia seria przed kolejnym ćwiczeniem używa czasu z pola „Po ćw. (s)”.</div>
+            <div class="sets-add-row">
+              <button type="button" class="btn-add-warmup" onclick="addEditorWarmupSet(${i})">+ Rozgrzewka (R${meta.totalWarmup + 1})</button>
+              <button type="button" class="btn-add-set" onclick="addEditorSet(${i})">+ Seria (S${meta.totalWork + 1})</button>
+            </div>
+            <div class="sets-editor-note">ℹ️ Dotknij <strong>R1 / S1</strong>, aby przełączyć typ serii. W polu „Powt.” możesz wpisać jedną liczbę (np. <strong>5</strong>) albo zakres (np. <strong>8-12</strong>). Strzałki <strong>↑ ↓</strong> przesuwają serię. Ostatnia seria przed kolejnym ćwiczeniem używa czasu z pola „Po ćw. (s)”.</div>
           </div>
         </div>
         `;
@@ -2742,12 +3046,14 @@
     // ============================
     // PROGRESSIVE OVERLOAD LOOKUP
     // ============================
-    function getLastResult(exerciseName, setNumber) {
+    function getLastResult(exerciseName, setNumber, isWarmup = false) {
       const target = exerciseName.trim().toLowerCase();
       for (const session of historyData) {
         if (!session.logs) continue;
         const match = session.logs.find(
-          l => l.exercise.trim().toLowerCase() === target && l.set === setNumber
+          l => l.exercise.trim().toLowerCase() === target &&
+               l.set === setNumber &&
+               !!l.warmup === !!isWarmup
         );
         if (match) return match;
       }
@@ -2764,87 +3070,124 @@
       const steps = [];
       const exercises = plan.exercises.map(ex => normalizeExercise(JSON.parse(JSON.stringify(ex))));
       const firstEx = exercises[0];
-      const firstSetCfg = firstEx.setConfigs[0] || { reps: 0, weight: 0 };
+      const firstMeta = getSetDisplayMeta(firstEx.setConfigs);
+      const firstSetCfg = firstEx.setConfigs[0] || { reps: 0, repsRange: '0', weight: 0, rest: 60, warmup: false };
+      const firstRepInfo = parseRepTarget(firstSetCfg.repsRange || firstSetCfg.reps);
 
       if (settings.prepTime > 0) {
         steps.push({
           type: 'prep',
           duration: settings.prepTime,
           exIndex: 0,
-          setNum: 1,
-          totalSets: firstEx.sets,
+          setIndex: 0,
+          setNum: firstMeta.items[0].num,
+          setLabel: firstMeta.items[0].label,
+          isWarmup: firstMeta.items[0].isWarmup,
+          totalSets: firstMeta.items[0].total,
           exName: firstEx.name,
           mode: firstEx.mode,
-          defaultReps: firstSetCfg.reps || 0,
+          defaultReps: firstRepInfo.defaultLog,
+          repsRange: firstRepInfo.text,
+          isRepRange: firstRepInfo.isRange,
           defaultWeight: firstSetCfg.weight || 0
         });
       }
 
       exercises.forEach((ex, exIdx) => {
+        const meta = getSetDisplayMeta(ex.setConfigs);
         const hasCustomWeights = ex.setConfigs.some(sc => (Number(sc.weight) || 0) > 0);
         const hasVariedReps = ex.setConfigs.length > 1 &&
-          ex.setConfigs.some(sc => (Number(sc.reps) || 0) !== (Number(ex.setConfigs[0].reps) || 0));
+          ex.setConfigs.some(sc => sc.repsRange !== ex.setConfigs[0].repsRange);
+        const hasAnyRange = ex.setConfigs.some(sc => parseRepTarget(sc.repsRange).isRange);
         const isPlanned = plan.id !== 'quick';
 
-        for (let s = 1; s <= ex.sets; s++) {
-          const setCfg = ex.setConfigs[s - 1] || { reps: ex.defaultReps, weight: ex.defaultWeight, rest: ex.rest };
+        for (let idx = 0; idx < ex.sets; idx++) {
+          const setCfg = ex.setConfigs[idx] || { reps: ex.defaultReps, repsRange: String(ex.defaultReps || 0), weight: ex.defaultWeight, rest: ex.rest, warmup: false };
+          const m = meta.items[idx];
+          const repInfo = parseRepTarget(setCfg.repsRange !== undefined ? setCfg.repsRange : setCfg.reps);
           const setRest = Math.max(5, Number(setCfg.rest) || ex.rest || 60);
+          const usePlanW = isPlanned && hasCustomWeights;
+          const usePlanR = isPlanned && (hasVariedReps || hasAnyRange || m.isWarmup);
+
           steps.push({
             type: 'work',
             duration: ex.mode === 'time' ? ex.work : 0,
             exIndex: exIdx,
-            setNum: s,
-            totalSets: ex.sets,
+            setIndex: idx,
+            setNum: m.num,
+            setLabel: m.label,
+            isWarmup: m.isWarmup,
+            totalSets: m.total,
             exName: ex.name,
             mode: ex.mode,
-            defaultReps: setCfg.reps || 0,
+            defaultReps: repInfo.defaultLog,
+            repsRange: repInfo.text,
+            isRepRange: repInfo.isRange,
             defaultWeight: setCfg.weight || 0,
             plannedRest: setRest,
-            usePlanWeight: isPlanned && hasCustomWeights,
-            usePlanReps: isPlanned && hasVariedReps
+            usePlanWeight: usePlanW,
+            usePlanReps: usePlanR
           });
 
-          const isLastSetOfEx = (s === ex.sets);
+          const isLastSetOfEx = (idx === ex.sets - 1);
           const isLastEx = (exIdx === exercises.length - 1);
 
           if (!isLastSetOfEx) {
-            const nextCfg = ex.setConfigs[s] || { reps: 0, weight: 0 };
+            const nextCfg = ex.setConfigs[idx + 1] || { reps: 0, repsRange: '0', weight: 0, warmup: false };
+            const nextMeta = meta.items[idx + 1];
+            const nextRepInfo = parseRepTarget(nextCfg.repsRange !== undefined ? nextCfg.repsRange : nextCfg.reps);
             const nextW = nextCfg.weight > 0 ? ` • ${nextCfg.weight} kg` : '';
+            const nextR = nextRepInfo.text && nextRepInfo.text !== '0' ? ` • ${nextRepInfo.text} powt.` : '';
+            const nextKind = nextMeta.isWarmup ? `Rozgrzewka ${nextMeta.label}` : `Seria ${nextMeta.label}/${nextMeta.total}`;
             steps.push({
               type: 'rest',
               duration: setRest,
               initialDuration: setRest,
               exIndex: exIdx,
-              setNum: s,
-              totalSets: ex.sets,
+              setIndex: idx,
+              setNum: m.num,
+              setLabel: m.label,
+              isWarmup: m.isWarmup,
+              totalSets: m.total,
               exName: ex.name,
               logTargetEx: ex.name,
-              logTargetSet: s,
-              logTargetDefaultReps: setCfg.reps || 0,
+              logTargetSet: m.num,
+              logTargetWarmup: m.isWarmup,
+              logTargetLabel: m.label,
+              logTargetDefaultReps: repInfo.defaultLog,
+              logTargetRepsRange: repInfo.text,
               logTargetDefaultWeight: setCfg.weight || 0,
-              usePlanWeight: isPlanned && hasCustomWeights,
-              usePlanReps: isPlanned && hasVariedReps,
-              nextLabel: `${ex.name} — Seria ${s + 1}/${ex.sets}${nextW}`
+              usePlanWeight: usePlanW,
+              usePlanReps: usePlanR,
+              nextLabel: `${ex.name} — ${nextKind}${nextR}${nextW}`
             });
           } else if (!isLastEx && ex.afterRest > 0) {
             const nextEx = exercises[exIdx + 1];
+            const nextExMeta = getSetDisplayMeta(nextEx.setConfigs);
             const nextFirstCfg = nextEx.setConfigs[0] || { reps: 0, weight: 0 };
+            const nextFirstLabel = nextExMeta.items[0] && nextExMeta.items[0].isWarmup ? ' (rozgrz.)' : '';
             const nextW = nextFirstCfg.weight > 0 ? ` (${nextFirstCfg.weight} kg)` : '';
             steps.push({
               type: 'exrest',
               duration: ex.afterRest,
               initialDuration: ex.afterRest,
               exIndex: exIdx,
-              setNum: s,
-              totalSets: ex.sets,
+              setIndex: idx,
+              setNum: m.num,
+              setLabel: m.label,
+              isWarmup: m.isWarmup,
+              totalSets: m.total,
               exName: ex.name,
               logTargetEx: ex.name,
-              logTargetSet: s,
-              logTargetDefaultReps: setCfg.reps || 0,
+              logTargetSet: m.num,
+              logTargetWarmup: m.isWarmup,
+              logTargetLabel: m.label,
+              logTargetDefaultReps: repInfo.defaultLog,
+              logTargetRepsRange: repInfo.text,
               logTargetDefaultWeight: setCfg.weight || 0,
-              usePlanWeight: isPlanned && hasCustomWeights,
-              usePlanReps: isPlanned && hasVariedReps,
-              nextLabel: `Następne ćwiczenie: ${nextEx.name}${nextW}`
+              usePlanWeight: usePlanW,
+              usePlanReps: usePlanR,
+              nextLabel: `Następne ćwiczenie: ${nextEx.name}${nextFirstLabel}${nextW}`
             });
           } else if (isLastSetOfEx && isLastEx && !plan.skipLastRest && ex.afterRest > 0) {
             steps.push({
@@ -2852,15 +3195,21 @@
               duration: ex.afterRest,
               initialDuration: ex.afterRest,
               exIndex: exIdx,
-              setNum: s,
-              totalSets: ex.sets,
+              setIndex: idx,
+              setNum: m.num,
+              setLabel: m.label,
+              isWarmup: m.isWarmup,
+              totalSets: m.total,
               exName: ex.name,
               logTargetEx: ex.name,
-              logTargetSet: s,
-              logTargetDefaultReps: setCfg.reps || 0,
+              logTargetSet: m.num,
+              logTargetWarmup: m.isWarmup,
+              logTargetLabel: m.label,
+              logTargetDefaultReps: repInfo.defaultLog,
+              logTargetRepsRange: repInfo.text,
               logTargetDefaultWeight: setCfg.weight || 0,
-              usePlanWeight: isPlanned && hasCustomWeights,
-              usePlanReps: isPlanned && hasVariedReps,
+              usePlanWeight: usePlanW,
+              usePlanReps: usePlanR,
               nextLabel: 'Koniec treningu'
             });
           }
@@ -2903,35 +3252,44 @@
       tickInterval = setInterval(onTimerTick, 1000);
     }
 
-    function ensureLogEntry(exName, setNum, defaultReps, defaultWeight, usePlanWeight = false, usePlanReps = false) {
-      let idx = session.logs.findIndex(l => l.exercise === exName && l.set === setNum);
+    function ensureLogEntry(exName, setNum, defaultReps, defaultWeight, usePlanWeight = false, usePlanReps = false, isWarmup = false, setLabel = '', targetReps = '') {
+      let idx = session.logs.findIndex(l => l.exercise === exName && l.set === setNum && !!l.warmup === !!isWarmup);
       if (idx >= 0) return idx;
 
       // Smart prefill:
-      // - If the plan explicitly assigns weights/varied reps per set, respect them directly
-      // - Otherwise: reps (last workout > prev set > default), weight (prev set > last workout > default)
-      const prevInSession = [...session.logs].reverse().find(l => l.exercise === exName);
-      const lastHist = getLastResult(exName, setNum);
+      // - Warmup and working sets are tracked separately (R1 vs S1)
+      // - If the plan explicitly assigns weights / ranges / warmup, respect them directly
+      const prevSameType = [...session.logs].reverse().find(l => l.exercise === exName && !!l.warmup === !!isWarmup);
+      const lastHist = getLastResult(exName, setNum, isWarmup);
 
       let reps = defaultReps || 0;
       if (!usePlanReps) {
         if (lastHist) {
           reps = lastHist.reps;
-        } else if (prevInSession) {
-          reps = prevInSession.reps;
+        } else if (prevSameType) {
+          reps = prevSameType.reps;
         }
       }
 
       let weight = defaultWeight || 0;
       if (!usePlanWeight) {
-        if (prevInSession) {
-          weight = prevInSession.weight;
+        if (prevSameType) {
+          weight = prevSameType.weight;
         } else if (lastHist) {
           weight = lastHist.weight;
         }
       }
 
-      session.logs.push({ exercise: exName, set: setNum, reps, weight });
+      const finalLabel = setLabel || (isWarmup ? `R${setNum}` : `S${setNum}`);
+      session.logs.push({
+        exercise: exName,
+        set: setNum,
+        setLabel: finalLabel,
+        warmup: !!isWarmup,
+        targetReps: targetReps || '',
+        reps,
+        weight
+      });
       return session.logs.length - 1;
     }
 
@@ -2951,18 +3309,30 @@
       session.elapsedInStep = 0;
 
       const overlay = document.getElementById('timer-overlay');
-      overlay.classList.remove('phase-prep', 'phase-work', 'phase-rest', 'phase-exrest', 'phase-done');
-      overlay.classList.add('phase-' + step.type);
+      overlay.classList.remove('phase-prep', 'phase-work', 'phase-warmup', 'phase-rest', 'phase-exrest', 'phase-done');
+      if (step.type === 'work' && step.isWarmup) {
+        overlay.classList.add('phase-warmup');
+      } else {
+        overlay.classList.add('phase-' + step.type);
+      }
 
       if (step.type === 'prep') {
-        speakText(`Przygotuj się. ${step.exName}`);
+        speakText(step.isWarmup ? `Przygotuj się. Rozgrzewka. ${step.exName}` : `Przygotuj się. ${step.exName}`);
       } else if (step.type === 'work') {
-        session.activeLogIdx = ensureLogEntry(step.exName, step.setNum, step.defaultReps, step.defaultWeight, !!step.usePlanWeight, !!step.usePlanReps);
+        session.activeLogIdx = ensureLogEntry(
+          step.exName, step.setNum, step.defaultReps, step.defaultWeight,
+          !!step.usePlanWeight, !!step.usePlanReps, !!step.isWarmup, step.setLabel || '', step.repsRange || ''
+        );
         session.editLogIdx = session.activeLogIdx;
         beepWorkStart();
-        speakText(`${step.exName}. Seria ${polishOrdinalFem(step.setNum)}`);
+        speakText(step.isWarmup
+          ? `${step.exName}. Rozgrzewka ${polishOrdinalFem(step.setNum)}`
+          : `${step.exName}. Seria ${polishOrdinalFem(step.setNum)}`);
       } else if (step.type === 'rest') {
-        session.activeLogIdx = ensureLogEntry(step.logTargetEx, step.logTargetSet, step.logTargetDefaultReps || 0, step.logTargetDefaultWeight || 0, !!step.usePlanWeight, !!step.usePlanReps);
+        session.activeLogIdx = ensureLogEntry(
+          step.logTargetEx, step.logTargetSet, step.logTargetDefaultReps || 0, step.logTargetDefaultWeight || 0,
+          !!step.usePlanWeight, !!step.usePlanReps, !!step.logTargetWarmup, step.logTargetLabel || '', step.logTargetRepsRange || ''
+        );
         if (session.logs[session.activeLogIdx].restSec === undefined) {
           session.logs[session.activeLogIdx].restSec = step.duration;
         }
@@ -2972,7 +3342,10 @@
         beepRestStart();
         speakText('Odpoczynek');
       } else if (step.type === 'exrest') {
-        session.activeLogIdx = ensureLogEntry(step.logTargetEx, step.logTargetSet, step.logTargetDefaultReps || 0, step.logTargetDefaultWeight || 0, !!step.usePlanWeight, !!step.usePlanReps);
+        session.activeLogIdx = ensureLogEntry(
+          step.logTargetEx, step.logTargetSet, step.logTargetDefaultReps || 0, step.logTargetDefaultWeight || 0,
+          !!step.usePlanWeight, !!step.usePlanReps, !!step.logTargetWarmup, step.logTargetLabel || '', step.logTargetRepsRange || ''
+        );
         if (session.logs[session.activeLogIdx].restSec === undefined) {
           session.logs[session.activeLogIdx].restSec = step.duration;
         }
@@ -3082,7 +3455,7 @@
       if (step.type === 'exrest') {
         ex.afterRest = newRest;
       } else {
-        const sIdx = step.setNum - 1;
+        const sIdx = typeof step.setIndex === 'number' ? step.setIndex : (step.setNum - 1);
         if (ex.setConfigs[sIdx]) ex.setConfigs[sIdx].rest = newRest;
         normalizeExercise(ex);
       }
@@ -3130,9 +3503,11 @@
         step.type === 'done' ? 'Ukończono' : 'Pozostało: ' + fmtTime(computeRemainingTotal());
 
       const labels = {
-        prep: 'PRZYGOTOWANIE',
-        work: step.mode === 'reps' ? 'PRACA (NA POWTÓRZENIA)' : 'PRACA',
-        rest: 'ODPOCZYNEK',
+        prep: step.isWarmup ? 'PRZYGOTOWANIE (ROZGRZEWKA)' : 'PRZYGOTOWANIE',
+        work: step.isWarmup
+          ? (step.mode === 'reps' ? '🔥 ROZGRZEWKA (NA POWTÓRZENIA)' : '🔥 ROZGRZEWKA')
+          : (step.mode === 'reps' ? 'PRACA (NA POWTÓRZENIA)' : 'PRACA'),
+        rest: step.isWarmup ? 'ODPOCZYNEK (PO ROZGRZEWCE)' : 'ODPOCZYNEK',
         exrest: 'PRZERWA MIĘDZY ĆWICZENIAMI',
         done: 'KONIEC TRENINGU'
       };
@@ -3143,19 +3518,25 @@
       if (step.type === 'done') {
         setInfo.textContent = 'Wszystkie serie zakończone';
       } else {
-        const wPlan = ((step.type === 'work' || step.type === 'prep') && step.defaultWeight > 0)
-          ? ` • Plan: ${step.defaultWeight} kg`
+        const isActiveWorkOrPrep = (step.type === 'work' || step.type === 'prep');
+        const repGoal = (isActiveWorkOrPrep && step.repsRange && step.repsRange !== '0')
+          ? ` • Cel: ${step.repsRange} powt.`
           : '';
-        setInfo.textContent = `Seria ${step.setNum} z ${step.totalSets}${wPlan}`;
+        const wPlan = (isActiveWorkOrPrep && step.defaultWeight > 0)
+          ? ` • ${step.defaultWeight} kg`
+          : '';
+        const kindPrefix = step.isWarmup ? 'Rozgrzewka' : 'Seria';
+        setInfo.textContent = `${kindPrefix} ${step.setNum} z ${step.totalSets}${repGoal}${wPlan}`;
       }
 
       // Progressive overload hint
       const hintEl = document.getElementById('t-prev-hint');
       if (step.type === 'work' || step.type === 'prep') {
-        const last = getLastResult(step.exName, step.setNum);
+        const last = getLastResult(step.exName, step.setNum, !!step.isWarmup);
         if (last) {
           hintEl.style.display = 'inline-block';
-          hintEl.textContent = `Ostatnio (Seria ${step.setNum}): ${last.reps} powt. × ${last.weight} kg`;
+          const lbl = step.setLabel || (step.isWarmup ? `R${step.setNum}` : `S${step.setNum}`);
+          hintEl.textContent = `Ostatnio (${lbl}): ${last.reps} powt. × ${last.weight} kg`;
         } else {
           hintEl.style.display = 'none';
         }
@@ -3181,7 +3562,9 @@
         nextEl.textContent = step.nextLabel;
       } else if (nextStep && nextStep.type === 'work') {
         const nextW = nextStep.defaultWeight > 0 ? ` • ${nextStep.defaultWeight} kg` : '';
-        nextEl.textContent = `Następnie: ${nextStep.exName} (Seria ${nextStep.setNum}${nextW})`;
+        const nextR = nextStep.repsRange && nextStep.repsRange !== '0' ? ` • ${nextStep.repsRange} powt.` : '';
+        const nextKind = nextStep.isWarmup ? `Rozgrzewka ${nextStep.setLabel || ('R' + nextStep.setNum)}` : `Seria ${nextStep.setLabel || ('S' + nextStep.setNum)}`;
+        nextEl.textContent = `Następnie: ${nextStep.exName} (${nextKind}${nextR}${nextW})`;
       } else if (nextStep && (nextStep.type === 'rest' || nextStep.type === 'exrest')) {
         nextEl.textContent = `Następnie: Odpoczynek ${fmtTime(nextStep.duration)}`;
       } else {
@@ -3221,9 +3604,12 @@
         const entry = session.logs[editIdx];
         const isRestPhase = (step.type === 'rest' || step.type === 'exrest');
         logPanel.style.display = 'block';
+        const entryLbl = entry.setLabel || (entry.warmup ? `R${entry.set}` : `S${entry.set}`);
+        const rangeHint = entry.targetReps && String(entry.targetReps).includes('-') ? ` (cel ${entry.targetReps})` : '';
+        const warmTag = entry.warmup ? ' • rozgrz.' : '';
         document.getElementById('t-log-title').textContent = isRestPhase
-          ? `✏️ Edytuj serię ${entry.set}: ${entry.exercise}`
-          : `Zapisz wynik: ${entry.exercise} (Seria ${entry.set})`;
+          ? `✏️ Edytuj ${entryLbl}${warmTag}${rangeHint}: ${entry.exercise}`
+          : `Zapisz ${entryLbl}${warmTag}${rangeHint}: ${entry.exercise}`;
 
         // Show quick-switch pills for completed sets during rest if more than 1 set logged
         if (isRestPhase && session.logs.length > 1) {
@@ -3231,9 +3617,10 @@
             .map((l, idx) => ({ l, idx }))
             .filter(item => item.l.exercise === session.logs[session.activeLogIdx].exercise);
           const listToShow = sameExEntries.length > 1 ? sameExEntries : session.logs.map((l, idx) => ({ l, idx }));
-          const pillsHtml = listToShow.map(({ l, idx }) =>
-            `<button type="button" class="log-set-pill ${idx === editIdx ? 'active' : ''}" onclick="selectRestEditLog(${idx})">S${l.set}: ${l.reps} powt.</button>`
-          ).join('');
+          const pillsHtml = listToShow.map(({ l, idx }) => {
+            const pLbl = l.setLabel || (l.warmup ? `R${l.set}` : `S${l.set}`);
+            return `<button type="button" class="log-set-pill ${l.warmup ? 'warmup' : ''} ${idx === editIdx ? 'active' : ''}" onclick="selectRestEditLog(${idx})">${pLbl}: ${l.reps} powt.</button>`;
+          }).join('');
           pillsEl.style.display = 'flex';
           if (pillsEl.dataset.lastHtml !== pillsHtml) {
             pillsEl.innerHTML = pillsHtml;
@@ -3346,9 +3733,10 @@
           .map((l, idx) => ({ l, idx }))
           .filter(item => item.l.exercise === session.logs[session.activeLogIdx].exercise);
         const listToShow = sameExEntries.length > 1 ? sameExEntries : session.logs.map((l, idx) => ({ l, idx }));
-        const pillsHtml = listToShow.map(({ l, idx }) =>
-          `<button type="button" class="log-set-pill ${idx === editIdx ? 'active' : ''}" onclick="selectRestEditLog(${idx})">S${l.set}: ${l.reps} powt.</button>`
-        ).join('');
+        const pillsHtml = listToShow.map(({ l, idx }) => {
+          const pLbl = l.setLabel || (l.warmup ? `R${l.set}` : `S${l.set}`);
+          return `<button type="button" class="log-set-pill ${l.warmup ? 'warmup' : ''} ${idx === editIdx ? 'active' : ''}" onclick="selectRestEditLog(${idx})">${pLbl}: ${l.reps} powt.</button>`;
+        }).join('');
         pillsEl.innerHTML = pillsHtml;
         pillsEl.dataset.lastHtml = pillsHtml;
       }
@@ -3358,15 +3746,19 @@
       if (!session || session.savedToHistory) return;
       session.savedToHistory = true;
       const durationSec = Math.max(1, Math.round((Date.now() - session.startedAt) / 1000));
-      const totalReps = session.logs.reduce((s, l) => s + (Number(l.reps) || 0), 0);
-      const totalVolume = session.logs.reduce((s, l) => s + (Number(l.reps) || 0) * (Number(l.weight) || 0), 0);
+      const workLogs = session.logs.filter(l => !l.warmup);
+      const warmupCount = session.logs.length - workLogs.length;
+      const volPool = workLogs.length > 0 ? workLogs : session.logs;
+      const totalReps = volPool.reduce((s, l) => s + (Number(l.reps) || 0), 0);
+      const totalVolume = volPool.reduce((s, l) => s + (Number(l.reps) || 0) * (Number(l.weight) || 0), 0);
 
       const record = {
         id: 'hist-' + Date.now(),
         date: new Date().toISOString(),
         planName: session.planName,
         durationSec,
-        totalSets: session.logs.length,
+        totalSets: workLogs.length > 0 ? workLogs.length : session.logs.length,
+        warmupSets: warmupCount,
         totalReps,
         totalVolume: Math.round(totalVolume * 10) / 10,
         logs: session.logs
@@ -3385,9 +3777,9 @@
       document.getElementById('t-done-stats').innerHTML = `
         <div><strong>Plan:</strong> ${escapeHtml(record.planName)}</div>
         <div><strong>Czas trwania:</strong> ${fmtTime(record.durationSec)}</div>
-        <div><strong>Zapisane serie:</strong> ${record.totalSets}</div>
-        <div><strong>Łącznie powtórzeń:</strong> ${record.totalReps}</div>
-        <div><strong>Objętość treningowa:</strong> ${record.totalVolume} kg</div>
+        <div><strong>Serie robocze:</strong> ${record.totalSets}${record.warmupSets > 0 ? ` <span style="color:#fcd34d;">(+ ${record.warmupSets} rozgrz.)</span>` : ''}</div>
+        <div><strong>Łącznie powtórzeń (rob.):</strong> ${record.totalReps}</div>
+        <div><strong>Objętość robocza:</strong> ${record.totalVolume} kg</div>
       `;
     }
 
@@ -3421,6 +3813,7 @@
       const map = {};
       historyData.forEach(sess => {
         (sess.logs || []).forEach(l => {
+          if (l.warmup) return; // warmup sets don't count toward PRs
           if (!l.reps && !l.weight) return;
           const key = l.exercise.trim();
           if (!map[key]) {
@@ -3467,15 +3860,23 @@
         const dateStr = dt.toLocaleDateString('pl-PL', { day: '2-digit', month: '2-digit', year: 'numeric' }) +
           ' ' + dt.toLocaleTimeString('pl-PL', { hour: '2-digit', minute: '2-digit' });
 
-        const rows = (item.logs || []).map((l, idx) => `
-          <div class="history-set-row">
-            <span>${escapeHtml(l.exercise)} <span class="muted">(#${l.set})</span></span>
+        const rows = (item.logs || []).map((l, idx) => {
+          const lbl = l.setLabel || (l.warmup ? `R${l.set}` : `S${l.set}`);
+          const tag = l.warmup
+            ? `<span class="warmup-pill-sm">${escapeHtml(lbl)}</span>`
+            : `<span class="muted">(${escapeHtml(lbl)})</span>`;
+          const rangeNote = l.targetReps && String(l.targetReps).includes('-')
+            ? ` <span class="muted">[cel ${escapeHtml(l.targetReps)}]</span>`
+            : '';
+          return `
+          <div class="history-set-row ${l.warmup ? 'is-warmup' : ''}">
+            <span>${tag}${escapeHtml(l.exercise)}${rangeNote}</span>
             <span>
               <strong>${l.reps} powt.</strong>${l.weight > 0 ? ` × <strong>${l.weight} kg</strong>` : ''}${l.restSec ? ` <span class="muted">(${fmtTime(l.restSec)})</span>` : ''}
               <button class="btn btn-sm" style="padding:3px 7px;margin-left:6px;font-size:0.72rem;" onclick="editHistoryLog('${item.id}', ${idx})">✏️</button>
             </span>
-          </div>
-        `).join('');
+          </div>`;
+        }).join('');
 
         return `
           <div class="card">
@@ -3500,15 +3901,20 @@
       const item = historyData.find(h => h.id === histId);
       if (!item || !item.logs[logIdx]) return;
       const l = item.logs[logIdx];
-      const newReps = prompt(`Powtórzenia dla "${l.exercise}" (Seria ${l.set}):`, l.reps);
+      const lbl = l.setLabel || (l.warmup ? `R${l.set} - rozgrz.` : `S${l.set}`);
+      const newReps = prompt(`Powtórzenia dla "${l.exercise}" (${lbl}):`, l.reps);
       if (newReps === null) return;
-      const newWeight = prompt(`Ciężar w kg dla "${l.exercise}" (Seria ${l.set}):`, l.weight);
+      const newWeight = prompt(`Ciężar w kg dla "${l.exercise}" (${lbl}):`, l.weight);
       if (newWeight === null) return;
 
-      l.reps = Math.max(0, parseInt(newReps) || 0);
-      l.weight = Math.max(0, parseFloat(newWeight) || 0);
-      item.totalReps = item.logs.reduce((s, x) => s + (Number(x.reps) || 0), 0);
-      item.totalVolume = Math.round(item.logs.reduce((s, x) => s + (Number(x.reps) || 0) * (Number(x.weight) || 0), 0) * 10) / 10;
+      l.reps = Math.max(0, parseInt(newReps, 10) || 0);
+      l.weight = Math.max(0, parseFloat(String(newWeight).replace(',', '.')) || 0);
+      const workLogs = item.logs.filter(x => !x.warmup);
+      const pool = workLogs.length > 0 ? workLogs : item.logs;
+      item.totalSets = pool.length;
+      item.warmupSets = item.logs.length - workLogs.length;
+      item.totalReps = pool.reduce((s, x) => s + (Number(x.reps) || 0), 0);
+      item.totalVolume = Math.round(pool.reduce((s, x) => s + (Number(x.reps) || 0) * (Number(x.weight) || 0), 0) * 10) / 10;
       saveJSON(KEYS.HISTORY, historyData);
       renderHistoryAndPRs();
       showToast('Zaktualizowano serię');
@@ -3520,7 +3926,9 @@
       const dt = new Date(item.date).toLocaleDateString('pl-PL');
       let txt = `🏋️ ${item.planName} (${dt})\n⏱ Czas: ${fmtTime(item.durationSec)} | Objętość: ${item.totalVolume} kg\n`;
       (item.logs || []).forEach(l => {
-        txt += `• ${l.exercise} S${l.set}: ${l.reps} powt.${l.weight > 0 ? ' × ' + l.weight + ' kg' : ''}\n`;
+        const lbl = l.setLabel || (l.warmup ? `R${l.set}` : `S${l.set}`);
+        const warmSuffix = l.warmup ? ' (rozgrz.)' : '';
+        txt += `• ${l.exercise} ${lbl}${warmSuffix}: ${l.reps} powt.${l.weight > 0 ? ' × ' + l.weight + ' kg' : ''}\n`;
       });
       if (navigator.clipboard && navigator.clipboard.writeText) {
         navigator.clipboard.writeText(txt).then(() => showToast('Skopiowano do schowka!'));
@@ -3539,13 +3947,16 @@
 
     function exportCSV() {
       if (!historyData.length) return showToast('Brak danych do eksportu');
-      const lines = ['Data;Plan;Czas_s;Cwiczenie;Seria;Powtorzenia;Ciezar_kg;Objetosc_kg;Przerwa_s'];
+      const lines = ['Data;Plan;Czas_s;Cwiczenie;Seria;Powtorzenia;Ciezar_kg;Objetosc_kg;Przerwa_s;Typ;Cel_powt'];
       historyData.forEach(h => {
         const dt = new Date(h.date).toISOString().slice(0, 16).replace('T', ' ');
         (h.logs || []).forEach(l => {
           const vol = (Number(l.reps) || 0) * (Number(l.weight) || 0);
           const restCol = l.restSec ? Math.round(l.restSec) : '';
-          lines.push(`"${dt}";"${String(h.planName).replace(/"/g, '""')}";${h.durationSec};"${String(l.exercise).replace(/"/g, '""')}";${l.set};${l.reps};${String(l.weight).replace('.', ',')};${String(vol).replace('.', ',')};${restCol}`);
+          const typeCol = l.warmup ? 'rozgrzewka' : 'robocza';
+          const lbl = l.setLabel || (l.warmup ? `R${l.set}` : `${l.set}`);
+          const tgtCol = l.targetReps || '';
+          lines.push(`"${dt}";"${String(h.planName).replace(/"/g, '""')}";${h.durationSec};"${String(l.exercise).replace(/"/g, '""')}";${lbl};${l.reps};${String(l.weight).replace('.', ',')};${String(vol).replace('.', ',')};${restCol};${typeCol};"${String(tgtCol).replace(/"/g, '""')}"`);
         });
       });
       downloadBlob('\uFEFF' + lines.join('\n'), 'dziennik_treningowy.csv', 'text/csv;charset=utf-8;');
@@ -4365,6 +4776,8 @@
         const iReps = col(['powtorzenia', 'powt', 'reps']);
         const iWt = col(['ciezarkg', 'ciezar', 'waga', 'weight', 'kg']);
         const iRest = col(['przerwas', 'przerwa', 'odpoczynek', 'rest']);
+        const iKind = col(['typ', 'typserii', 'rozgrzewka', 'warmup', 'rodzaj']);
+        const iTarget = col(['celpowt', 'cel', 'zakres', 'zakrespowt', 'targetreps']);
 
         const sessionsMap = {};
         for (let i = 1; i < lines.length; i++) {
@@ -4374,11 +4787,15 @@
           const planName = ((iPlan >= 0 ? cols[iPlan] : cols[1]) || 'Zaimportowany trening').trim();
           const durationSec = Math.round(parseNumFlex(iDur >= 0 ? cols[iDur] : cols[2], 0));
           const exercise = ((iEx >= 0 ? cols[iEx] : cols[3]) || 'Ćwiczenie').trim();
-          const setNum = parseInt(iSet >= 0 ? cols[iSet] : cols[4], 10) || 1;
+          const setRaw = String(iSet >= 0 ? cols[iSet] : cols[4] || '').trim();
+          const kindRaw = iKind >= 0 ? normalizePl(cols[iKind] || '').trim() : '';
+          const isWarmup = /^r\d*$/i.test(setRaw) || ['rozgrzewka', 'rozgrz', 'warmup', 'w', 'r', 'tak', 'true', '1'].includes(kindRaw);
+          const setNum = parseInt(setRaw.replace(/[^0-9]/g, ''), 10) || 1;
           const reps = Math.max(0, Math.round(parseNumFlex(iReps >= 0 ? cols[iReps] : cols[5], 0)));
           const weight = Math.max(0, parseNumFlex(iWt >= 0 ? cols[iWt] : cols[6], 0));
           const restRaw = iRest >= 0 ? cols[iRest] : '';
           const restSec = restRaw && String(restRaw).trim() ? parseDurationSec(restRaw, 0) : 0;
+          const targetReps = iTarget >= 0 ? String(cols[iTarget] || '').trim() : '';
 
           const isoDate = dateRaw.includes('T') ? dateRaw : dateRaw.replace(' ', 'T');
           const parsedDate = new Date(isoDate);
@@ -4397,7 +4814,15 @@
               logs: []
             };
           }
-          const entry = { exercise, set: setNum, reps, weight };
+          const entry = {
+            exercise,
+            set: setNum,
+            setLabel: isWarmup ? `R${setNum}` : `S${setNum}`,
+            warmup: isWarmup,
+            reps,
+            weight
+          };
+          if (targetReps) entry.targetReps = targetReps;
           if (restSec > 0) entry.restSec = restSec;
           sessionsMap[groupKey].logs.push(entry);
         }
@@ -4406,9 +4831,12 @@
         let added = 0;
 
         Object.values(sessionsMap).forEach(sess => {
-          sess.totalSets = sess.logs.length;
-          sess.totalReps = sess.logs.reduce((s, l) => s + l.reps, 0);
-          sess.totalVolume = Math.round(sess.logs.reduce((s, l) => s + l.reps * l.weight, 0) * 10) / 10;
+          const workLogs = sess.logs.filter(l => !l.warmup);
+          const pool = workLogs.length > 0 ? workLogs : sess.logs;
+          sess.totalSets = pool.length;
+          sess.warmupSets = sess.logs.length - workLogs.length;
+          sess.totalReps = pool.reduce((s, l) => s + l.reps, 0);
+          sess.totalVolume = Math.round(pool.reduce((s, l) => s + l.reps * l.weight, 0) * 10) / 10;
 
           const key = `${new Date(sess.date).toISOString().slice(0, 16)}|${sess.planName}`;
           if (!existingKeys.has(key)) {
@@ -4472,6 +4900,7 @@
         const iRest = col(['przerwa', 'przerwas', 'odpoczynek', 'odpoczyneks', 'rest', 'restsec', 'czasprzerwy']);
         const iAfter = col(['pocw', 'pocwiczeniu', 'pocwiczenius', 'przerwapocw', 'afterrest', 'after']);
         const iWork = col(['praca', 'pracas', 'czaspracy', 'work', 'worksec']);
+        const iWarmup = col(['typserii', 'rozgrzewka', 'warmup', 'rodzaj', 'rodzajserii']);
         const iDate = col(['data', 'date']);
 
         if (iEx < 0) {
@@ -4505,9 +4934,15 @@
           const dateRaw = iDate >= 0 ? String(cols[iDate] || '').trim() : '';
           const modeRaw = iMode >= 0 ? normalizePl(cols[iMode] || '') : '';
           const mode = (modeRaw.includes('czas') || modeRaw.includes('time') || modeRaw.includes('interwal')) ? 'time' : 'reps';
-          const setNum = iSetNum >= 0 ? (parseInt(cols[iSetNum], 10) || 0) : 0;
+          const setRaw = iSetNum >= 0 ? String(cols[iSetNum] || '').trim() : '';
+          const setNum = setRaw ? (parseInt(setRaw.replace(/[^0-9]/g, ''), 10) || 0) : 0;
           const setCount = iSetCount >= 0 ? Math.max(1, Math.min(30, parseInt(cols[iSetCount], 10) || 1)) : 1;
-          const reps = Math.max(0, Math.round(parseNumFlex(iReps >= 0 ? cols[iReps] : 10, 10)));
+          const warmColVal = iWarmup >= 0 ? normalizePl(cols[iWarmup] || '').trim() : '';
+          const isWarmup = /^r\d*$/i.test(setRaw) ||
+            ['rozgrzewka', 'rozgrz', 'warmup', 'w', 'r', 'tak', 'true', '1'].includes(warmColVal) ||
+            ['rozgrzewka', 'rozgrz', 'warmup', 'r'].includes(modeRaw.trim());
+          const repSource = iReps >= 0 ? cols[iReps] : '10';
+          const repInfo = parseRepTarget(String(repSource || '').trim() || '10');
           const weight = Math.max(0, parseNumFlex(iWeight >= 0 ? cols[iWeight] : 0, 0));
           const restRaw = iRest >= 0 ? cols[iRest] : '';
           const rest = Math.max(5, parseDurationSec(restRaw, 60));
@@ -4518,7 +4953,8 @@
 
           rawRows.push({
             planGroup, dayLabel, workoutName, dateRaw,
-            exName, mode, setNum, setCount, reps, weight, rest, afterRest, hasAfter, work
+            exName, mode, setNum, setCount, reps: repInfo.defaultLog, repsRange: repInfo.text,
+            weight, rest, afterRest, hasAfter, work, warmup: isWarmup
           });
         }
 
@@ -4579,14 +5015,15 @@
           if (r.hasAfter) { ex.afterRest = r.afterRest; ex._hasAfter = true; }
           if (iSetCount >= 0 && iSetNum < 0) {
             for (let k = 0; k < r.setCount; k++) {
-              ex.setConfigs.push({ reps: r.reps, weight: r.weight, rest: r.rest, _order: ex.setConfigs.length + 1 });
+              ex.setConfigs.push({ reps: r.reps, repsRange: r.repsRange, weight: r.weight, rest: r.rest, warmup: r.warmup });
             }
           } else {
             ex.setConfigs.push({
               reps: r.reps,
+              repsRange: r.repsRange,
               weight: r.weight,
               rest: r.rest,
-              _order: r.setNum > 0 ? r.setNum : (ex.setConfigs.length + 1)
+              warmup: r.warmup
             });
           }
         });
@@ -4594,8 +5031,7 @@
         const builtPlans = planOrder.map(k => {
           const p = plansMap[k];
           p.exercises.forEach((ex, idx) => {
-            ex.setConfigs.sort((a, b) => (a._order || 0) - (b._order || 0));
-            ex.setConfigs = ex.setConfigs.map(({ reps, weight, rest }) => ({ reps, weight, rest }));
+            // Preserve CSV row order so R1, R2, S1, S2 stay exactly as arranged in the spreadsheet
             if (idx === p.exercises.length - 1 && !ex._hasAfter) ex.afterRest = 0;
             delete ex._hasAfter;
             normalizeExercise(ex);
@@ -4650,21 +5086,24 @@
     function exportPlansCSV() {
       if (!workouts.length) return showToast('Brak planów do eksportu');
       const esc = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
-      const lines = ['Plan;Dzien;Trening;Cwiczenie;Tryb;Seria;Powtorzenia;Ciezar_kg;Przerwa_s;Po_cw_s;Praca_s'];
+      const lines = ['Plan;Dzien;Trening;Cwiczenie;Tryb;Typ_serii;Seria;Powtorzenia;Ciezar_kg;Przerwa_s;Po_cw_s;Praca_s'];
       workouts.forEach(rawPlan => {
         const plan = normalizePlan(Object.assign({}, rawPlan));
         plan.exercises.forEach(rawEx => {
           const ex = normalizeExercise(Object.assign({}, rawEx));
+          const meta = getSetDisplayMeta(ex.setConfigs);
           const modeLabel = ex.mode === 'time' ? 'czas' : 'powt';
           ex.setConfigs.forEach((sc, idx) => {
+            const m = meta.items[idx];
             lines.push([
               esc(plan.planGroup),
               esc(plan.dayLabel),
               esc(plan.name),
               esc(ex.name),
               modeLabel,
-              idx + 1,
-              sc.reps,
+              m.isWarmup ? 'rozgrzewka' : 'robocza',
+              m.label,
+              esc(sc.repsRange),
               String(sc.weight).replace('.', ','),
               sc.rest,
               ex.afterRest,
@@ -4678,16 +5117,15 @@
 
     function downloadPlansCSVTemplate() {
       const lines = [
-        'Plan;Dzien;Trening;Cwiczenie;Tryb;Seria;Powtorzenia;Ciezar_kg;Przerwa_s;Po_cw_s;Praca_s',
-        'Góra / Dół;Trening A;Góra;Klatka - Wyciskanie na ławce;powt;1;8;60;60;120;',
-        'Góra / Dół;Trening A;Góra;Klatka - Wyciskanie na ławce;powt;2;8;70;90;120;',
-        'Góra / Dół;Trening A;Góra;Klatka - Wyciskanie na ławce;powt;3;6;80;120;120;',
-        'Góra / Dół;Trening A;Góra;Plecy - Drążek;powt;1;8;0;60;90;',
-        'Góra / Dół;Trening A;Góra;Plecy - Drążek;powt;2;8;5;90;0;',
-        'Góra / Dół;Trening B;Dół;Przysiady;powt;1;8;80;120;120;',
-        'Góra / Dół;Trening B;Dół;Przysiady;powt;2;6;100;180;120;',
-        'Góra / Dół;Trening B;Dół;Uginanie nóg leżąc;powt;1;12;30;60;0;',
-        'Góra / Dół;Trening B;Dół;Uginanie nóg leżąc;powt;2;10;40;90;0;'
+        'Plan;Dzien;Trening;Cwiczenie;Tryb;Typ_serii;Seria;Powtorzenia;Ciezar_kg;Przerwa_s;Po_cw_s;Praca_s',
+        'Góra / Dół;Trening A;Góra;Wyciskanie na ławce;powt;rozgrzewka;R1;10-12;40;60;180;',
+        'Góra / Dół;Trening A;Góra;Wyciskanie na ławce;powt;rozgrzewka;R2;6-8;60;90;180;',
+        'Góra / Dół;Trening A;Góra;Wyciskanie na ławce;powt;robocza;S1;5-8;80;120;180;',
+        'Góra / Dół;Trening A;Góra;Wyciskanie na ławce;powt;robocza;S2;5-8;80;120;180;',
+        'Góra / Dół;Trening A;Góra;Plecy - Drążek;powt;robocza;S1;8-10;5;90;0;',
+        'Góra / Dół;Trening B;Dół;Przysiady;powt;rozgrzewka;R1;8-10;60;90;180;',
+        'Góra / Dół;Trening B;Dół;Przysiady;powt;robocza;S1;6-8;100;180;180;',
+        'Góra / Dół;Trening B;Dół;Uginanie nóg leżąc;powt;robocza;S1;10-12;40;90;0;'
       ];
       downloadBlob('\uFEFF' + lines.join('\n'), 'szablon_planu_treningowego.csv', 'text/csv;charset=utf-8;');
     }
