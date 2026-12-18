@@ -1791,22 +1791,81 @@
 
     .jump-item {
       display: flex;
-      justify-content: space-between;
-      align-items: center;
+      flex-direction: column;
       gap: 8px;
       padding: 10px 12px;
-      border-radius: 11px;
+      border-radius: 12px;
       background: var(--surface);
       border: 1px solid var(--border);
-      margin-bottom: 6px;
-      cursor: pointer;
+      margin-bottom: 8px;
       text-align: left;
       width: 100%;
       color: var(--text);
     }
     .jump-item.current { border-color: #22c55e; background: rgba(34, 197, 94, 0.16); }
-    .jump-item.done { opacity: 0.65; }
+    .jump-item.done { opacity: 0.78; }
     .jump-item.warmup { border-left: 3px solid #f59e0b; }
+    .jump-item-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+    }
+    .jump-go-btn {
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      background: rgba(15, 23, 42, 0.55);
+      color: #e2e8f0;
+      border-radius: 9px;
+      padding: 5px 10px;
+      font-size: 0.75rem;
+      font-weight: 800;
+      cursor: pointer;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+    .jump-go-btn.current {
+      background: rgba(34, 197, 94, 0.25);
+      border-color: rgba(34, 197, 94, 0.65);
+      color: #86efac;
+    }
+    .jump-go-btn:active { transform: scale(0.95); }
+    .jump-edit-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+    .jump-field {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      background: rgba(15, 23, 42, 0.55);
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      padding: 4px 8px;
+    }
+    .jump-field span {
+      font-size: 0.68rem;
+      font-weight: 700;
+      color: var(--muted);
+      text-transform: uppercase;
+      white-space: nowrap;
+    }
+    .jump-field input {
+      background: transparent;
+      border: none;
+      padding: 4px 2px;
+      text-align: center;
+      font-weight: 800;
+      font-size: 0.92rem;
+      color: var(--text);
+      width: 100%;
+      min-width: 0;
+      -moz-appearance: textfield;
+    }
+    .jump-field input:focus {
+      outline: none;
+      color: #38bdf8;
+    }
 
     .prog-box {
       background: rgba(34, 197, 94, 0.16);
@@ -5286,6 +5345,7 @@
 
     function openJumpListModal() {
       if (!session) return;
+      if (session.editLogIdx >= 0) syncActiveLogFromInput(true);
       const container = document.getElementById('jump-list-container');
       const items = [];
       session.steps.forEach((s, i) => {
@@ -5296,23 +5356,80 @@
           const logged = session.logs.find(l => l.exercise === s.exName && l.set === s.setNum && !!l.warmup === !!s.isWarmup);
           const lbl = s.setLabel || (s.isWarmup ? `R${s.setNum}` : `S${s.setNum}`);
           const ssBadge = s.supersetGroup ? `<span class="pill pill-purple" style="font-size:0.65rem;padding:1px 5px;">SS ${s.supersetGroup}</span> ` : '';
-          const metaTxt = `${s.repsRange && s.repsRange !== '0' ? s.repsRange + ' powt.' : ''}${s.defaultWeight > 0 ? ' • ' + s.defaultWeight + ' kg' : ''}`;
-          const rightTxt = isDone && logged
-            ? `✓ ${logged.reps}×${logged.weight}kg`
-            : (isCur ? '● Teraz' : 'Skocz →');
+          const curReps = logged ? logged.reps : (s.defaultReps || 0);
+          const curWeight = logged ? logged.weight : (s.defaultWeight || 0);
+          const rangeSub = (s.repsRange && String(s.repsRange).includes('-')) ? `Cel: ${s.repsRange} powt.` : (s.mode === 'time' ? `Czas: ${fmtTime(s.duration)}` : '');
+          const rightTxt = isCur ? '● Teraz' : (isDone ? '✓ Skocz' : 'Skocz →');
           items.push(`
-            <button type="button" class="jump-item ${isCur ? 'current' : ''} ${isDone ? 'done' : ''} ${s.isWarmup ? 'warmup' : ''}" onclick="jumpToSessionStep(${i})">
-              <div style="min-width:0;">
-                <div style="font-weight:800;font-size:0.88rem;">${ssBadge}${s.isWarmup ? '🔥 ' : ''}${escapeHtml(lbl)} • ${escapeHtml(s.exName)}</div>
-                <div class="muted" style="font-size:0.74rem;">${escapeHtml(metaTxt || (s.mode === 'time' ? fmtTime(s.duration) : '—'))}</div>
+            <div class="jump-item ${isCur ? 'current' : ''} ${isDone ? 'done' : ''} ${s.isWarmup ? 'warmup' : ''}">
+              <div class="jump-item-top">
+                <div style="min-width:0;">
+                  <div style="font-weight:800;font-size:0.88rem;">${ssBadge}${s.isWarmup ? '🔥 ' : ''}${escapeHtml(lbl)} • ${escapeHtml(s.exName)}</div>
+                  ${rangeSub ? `<div class="muted" style="font-size:0.72rem;">${escapeHtml(rangeSub)}</div>` : ''}
+                </div>
+                <button type="button" class="jump-go-btn ${isCur ? 'current' : ''}" onclick="jumpToSessionStep(${i})">${escapeHtml(rightTxt)}</button>
               </div>
-              <span style="font-size:0.76rem;font-weight:700;white-space:nowrap;color:${isCur ? '#86efac' : '#cbd5e1'};">${escapeHtml(rightTxt)}</span>
-            </button>
+              <div class="jump-edit-row">
+                <label class="jump-field">
+                  <span>Powt.</span>
+                  <input type="number" inputmode="numeric" min="0" step="1" value="${curReps}" onfocus="this.select()" oninput="updateJumpStepValues(${i}, 'reps', this.value)" onkeydown="if(event.key==='Enter')this.blur();" />
+                </label>
+                <label class="jump-field">
+                  <span>kg</span>
+                  <input type="number" inputmode="decimal" min="0" step="0.5" value="${curWeight}" onfocus="this.select()" oninput="updateJumpStepValues(${i}, 'weight', this.value)" onkeydown="if(event.key==='Enter')this.blur();" />
+                </label>
+              </div>
+            </div>
           `);
         }
       });
       container.innerHTML = items.join('') || '<div class="muted">Brak serii na liście.</div>';
       document.getElementById('jump-list-modal').classList.add('open');
+    }
+
+    function updateJumpStepValues(stepIdx, field, rawVal) {
+      if (!session || !session.steps[stepIdx]) return;
+      const step = session.steps[stepIdx];
+      if (step.type !== 'work') return;
+      const cleaned = String(rawVal ?? '').replace(',', '.').trim();
+      if (cleaned === '') return;
+
+      let parsed;
+      if (field === 'reps') {
+        parsed = parseInt(cleaned, 10);
+        if (isNaN(parsed)) return;
+        parsed = Math.max(0, parsed);
+        step.defaultReps = parsed;
+        step.usePlanReps = true;
+      } else {
+        parsed = parseFloat(cleaned);
+        if (isNaN(parsed)) return;
+        parsed = Math.max(0, parsed);
+        step.defaultWeight = parsed;
+        step.usePlanWeight = true;
+      }
+
+      // Sync existing log entry if this set is current or already completed
+      const logged = session.logs.find(l => l.exercise === step.exName && l.set === step.setNum && !!l.warmup === !!step.isWarmup);
+      if (logged) {
+        if (field === 'reps') logged.reps = parsed;
+        else logged.weight = parsed;
+      }
+
+      // Sync following rest step's logTarget defaults
+      const nextStep = session.steps[stepIdx + 1];
+      if (nextStep && (nextStep.type === 'rest' || nextStep.type === 'exrest') && nextStep.exIndex === step.exIndex && nextStep.setIndex === step.setIndex) {
+        if (field === 'reps') {
+          nextStep.logTargetDefaultReps = parsed;
+          nextStep.usePlanReps = true;
+        } else {
+          nextStep.logTargetDefaultWeight = parsed;
+          nextStep.usePlanWeight = true;
+        }
+      }
+
+      persistActiveSession();
+      renderTimerUI();
     }
 
     function closeJumpListModal() {
