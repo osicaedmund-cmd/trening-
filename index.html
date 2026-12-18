@@ -524,7 +524,7 @@
       inset: 0;
       background: rgba(2, 6, 23, 0.82);
       backdrop-filter: blur(4px);
-      z-index: 50;
+      z-index: 150;
       display: none;
       align-items: flex-end;
       justify-content: center;
@@ -1336,7 +1336,7 @@
       border-radius: 999px;
       font-size: 0.86rem;
       font-weight: 700;
-      z-index: 200;
+      z-index: 250;
       transition: transform 0.25s ease;
       box-shadow: 0 10px 25px rgba(0,0,0,0.4);
       pointer-events: none;
@@ -2333,13 +2333,31 @@
           </div>
           <button class="btn btn-sm" onclick="openPlateCalcModal(80, false)">🏋️ Otwórz</button>
         </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title"><span>⌚ Smartwatch i sterowanie (Android)</span></div>
         <div class="row">
           <div class="label-group">
-            <span class="label-main">Sterowanie ze słuchawek / blokady</span>
-            <span class="label-sub">Media Session (cichy dźwięk w tle; może wstrzymywać muzykę)</span>
+            <span class="label-main">Powiadomienia na zegarek (zalecane)</span>
+            <span class="label-sub">Przyciski (Koniec serii / +30 s / Pomiń) bez przerywania muzyki</span>
           </div>
           <label class="switch">
-            <input type="checkbox" id="s-media-session" onchange="updateSettingsFromUI()" />
+            <input type="checkbox" id="s-watch-notif" onchange="onWatchNotifToggle()" />
+            <span class="slider"></span>
+          </label>
+        </div>
+        <div class="btn-row" style="margin-top:8px;">
+          <button type="button" class="btn btn-blue btn-sm" onclick="testWatchNotification()">🧪 Wyślij test na zegarek</button>
+        </div>
+        <div class="status-box" id="watch-notif-status">Sprawdzanie powiadomień...</div>
+        <div class="row" style="margin-top:10px;padding-top:12px;border-top:1px solid var(--border);">
+          <div class="label-group">
+            <span class="label-main">Pilot muzyczny / słuchawki (Media Session)</span>
+            <span class="label-sub">Play/Pauza, Dalej/Wstecz oraz +15 s / −15 s przerwy (cichy dźwięk w tle; może wstrzymywać Spotify)</span>
+          </div>
+          <label class="switch">
+            <input type="checkbox" id="s-media-session" onchange="onMediaSessionToggle()" />
             <span class="slider"></span>
           </label>
         </div>
@@ -2687,6 +2705,7 @@
       autoProgressionEnabled: true,
       tempoEnabled: false,
       supersetTransitionSec: 0,
+      watchNotifEnabled: false,
       mediaSessionEnabled: false,
       backupReminderDays: 14,
       lastBackupAt: null
@@ -3999,6 +4018,10 @@
     let tempoActiveThisStep = false;
     let tempoLastPhaseKey = '';
 
+    const WATCH_ICON_URI = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAGAAAABgCAYAAADimHc4AAACAUlEQVR42u3dwW3DMBBE0b2khRSQAlJSuk1dDuCbgSCHgMuZ2f0GdJXoeZQtieSq6sDn4/vrsXEr1Wdr4HIQQhZBEKoQgiCFCAQoRCA4IQKBCREISohAQGIEh8a9fb63brYALr1jA8CvCAAIAZx+H7cAvCAAAAAAAIgAuC4XIxACAACwAQBAwpZ4pRMNMPHS0x5g032AFUB38LYP5bYF7wZRm8N3QKjt4asRanvwaogifC1CpYTvfjxrAGUQ7gi2ABPbIAFw+9Ju7am0L3tjHzcRyiH8k/t1aGMUwOn9pj3irqTerwToQqik3t8BoD4LKin8LgAlAgAbATr379z2doAbvUgNcBqhknp/N4DiLAAAAACuAXCMRoBbPcfhGCcRAAAg738GAPHdNgDNCAA0DLIDcLDR3QgAiKebRALcvoHpROBRhPAniWdBYgQAxDPgogFSEcaMiLkA/HeEi0F5AcK4QXm3s+Cv9ji0OW5i1ql2jZ2YlVZWYP3kXCXC6NnR7gjj1wc4rkZZtUCDJUos0mOR3u2RLKfjjl0p73AMakVQK2ImAuVqKFdDwaaVNeO2liuzq5q4rWDfE8CxgvqakpUJr68aXbQ1+f1hyeWKRwBM2HiLnkv4ABgAgCAOHwADABDE4YNgED4IBuGDYBA+CAbhg2AQPhAGwQNhEjwg5wP/AdiUKRr0fO6RAAAAAElFTkSuQmCC';
+    const WATCH_BADGE_URI = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEgAAABICAYAAABV7bNHAAABAklEQVR42u2a0RWAIAwD2X9p3EHTNo13/0LeiUiBcwAAAAC+c0UgCEEIQhCCEASrRxcy+LRq5p84WbcYxCSKukMgZ7uka0KEHLf2beRs6qtVTkq/JUET+24NWPHsuCRlsKrnRyUpA1W2MSKo6xc+nQtBE4KU7TlkOw5vqUtQiyQEDQzhrvYQhCAE7f+TdQtSr4ciBSnLjlhBqgp/pSC1pEhBSlHRghSS4koN5eQdWYspJVlseXQHUI2gtRtmX/pduaNYHebN3LN+Xzotj9Ub+8XZWJwch4AxZ/NuK21rSV1V/+o7QhVn75G3zLiniBwvSWcbiBkWddJAzF/WNAAAAAAAD0ix0ivCw/PZAAAAAElFTkSuQmCC';
+    const WATCH_NOTIF_TAG = 'interwal-active';
+
     let silentWavUrl = null;
     let mediaSessionBound = false;
 
@@ -4030,6 +4053,29 @@
       return silentWavUrl;
     }
 
+    function formatShortWatchSet(step) {
+      if (!step) return '';
+      const lbl = step.setLabel || (step.isWarmup ? `R${step.setNum}` : `S${step.setNum}`);
+      const total = step.totalSets || '';
+      const rep = (step.repsRange && step.repsRange !== '0') ? ` • ${step.repsRange}` : '';
+      const wt = step.defaultWeight > 0 ? ` • ${step.defaultWeight} kg` : '';
+      return `${lbl}${total ? '/' + total : ''}${rep}${wt}`;
+    }
+
+    function formatWatchNextShort(step, nextStep) {
+      if (step && step.nextLabel) {
+        const s = String(step.nextLabel)
+          .replace(/^Następne ćwiczenie:\s*/i, '')
+          .replace(/^Superseria\s+[A-D](?:\s*\([^)]*\))?:\s*/i, '');
+        return s.length > 34 ? s.slice(0, 33) + '…' : s;
+      }
+      if (nextStep && nextStep.type === 'work') {
+        const lbl = nextStep.setLabel || (nextStep.isWarmup ? `R${nextStep.setNum}` : `S${nextStep.setNum}`);
+        return `${nextStep.exName} (${lbl})`;
+      }
+      return '';
+    }
+
     function startMediaSessionIfEnabled() {
       if (!settings.mediaSessionEnabled || !('mediaSession' in navigator)) return;
       const audio = document.getElementById('ms-audio');
@@ -4046,11 +4092,30 @@
           navigator.mediaSession.setActionHandler('pause', () => {
             if (session && !session.paused) togglePause();
           });
+          navigator.mediaSession.setActionHandler('stop', () => {
+            if (session && !session.paused) togglePause();
+          });
           navigator.mediaSession.setActionHandler('nexttrack', () => {
             if (session) stepNext();
           });
           navigator.mediaSession.setActionHandler('previoustrack', () => {
             if (session) stepPrev();
+          });
+          navigator.mediaSession.setActionHandler('seekforward', (details) => {
+            if (!session) return;
+            const step = session.steps[session.idx];
+            if (step && (step.type === 'rest' || step.type === 'exrest')) {
+              const sec = (details && details.seekOffset) ? Math.min(60, Math.max(5, Math.round(details.seekOffset))) : 15;
+              addRestTime(sec);
+            }
+          });
+          navigator.mediaSession.setActionHandler('seekbackward', (details) => {
+            if (!session) return;
+            const step = session.steps[session.idx];
+            if (step && (step.type === 'rest' || step.type === 'exrest')) {
+              const sec = (details && details.seekOffset) ? Math.min(60, Math.max(5, Math.round(details.seekOffset))) : 15;
+              addRestTime(-sec);
+            }
           });
           mediaSessionBound = true;
         } catch (e) {}
@@ -4062,19 +4127,51 @@
       if (!settings.mediaSessionEnabled || !('mediaSession' in navigator) || !session) return;
       const step = session.steps[session.idx];
       if (!step) return;
+      const nextStep = session.steps[session.idx + 1];
       try {
-        const phaseTxt = step.type === 'rest' ? `Odpoczynek ${fmtTime(session.remaining)}`
-          : step.type === 'exrest' ? `Przerwa ${fmtTime(session.remaining)}`
-          : step.type === 'prep' ? `Start za ${fmtTime(session.remaining)}`
-          : step.isWarmup ? `Rozgrzewka ${step.setLabel || ''}`
-          : step.type === 'done' ? 'Trening ukończony!'
-          : `Seria ${step.setLabel || step.setNum}/${step.totalSets}${step.defaultWeight > 0 ? ' • ' + step.defaultWeight + ' kg' : ''}`;
+        let title = step.exName || session.planName;
+        let artist = '';
+        if (step.type === 'rest' || step.type === 'exrest') {
+          title = `${step.isTransition ? 'Zmiana' : 'Przerwa'} ${fmtTime(session.remaining)}`;
+          const nextShort = formatWatchNextShort(step, nextStep);
+          artist = nextShort ? `Dalej: ${nextShort}` : 'Odpoczynek';
+        } else if (step.type === 'prep') {
+          title = `Start za ${fmtTime(session.remaining)}`;
+          artist = `${step.exName} (${formatShortWatchSet(step)})`;
+        } else if (step.type === 'done') {
+          title = 'Trening ukończony!';
+          artist = session.planName;
+        } else {
+          const prefix = step.isWarmup ? '🔥 ' : '';
+          title = `${prefix}${step.exName}`;
+          artist = formatShortWatchSet(step);
+        }
+        if (session.paused && step.type !== 'done') {
+          title = `⏸ ${title}`;
+        }
+
         navigator.mediaSession.metadata = new MediaMetadata({
-          title: step.exName || session.planName,
-          artist: phaseTxt,
-          album: 'Interwał'
+          title,
+          artist,
+          album: 'Interwał',
+          artwork: [{ src: WATCH_ICON_URI, sizes: '96x96', type: 'image/png' }]
         });
         navigator.mediaSession.playbackState = session.paused ? 'paused' : 'playing';
+
+        if (typeof navigator.mediaSession.setPositionState === 'function') {
+          const isCountdown = (step.type === 'prep' || step.type === 'rest' || step.type === 'exrest' || (step.type === 'work' && step.mode === 'time'));
+          if (isCountdown && step.duration > 0) {
+            const dur = Math.max(1, Number(step.duration));
+            const pos = Math.max(0, Math.min(dur, dur - Math.max(0, Number(session.remaining) || 0)));
+            navigator.mediaSession.setPositionState({
+              duration: dur,
+              playbackRate: session.paused ? 0 : 1,
+              position: pos
+            });
+          } else {
+            navigator.mediaSession.setPositionState(null);
+          }
+        }
       } catch (e) {}
     }
 
@@ -4085,9 +4182,263 @@
       }
       if ('mediaSession' in navigator) {
         try {
+          if (typeof navigator.mediaSession.setPositionState === 'function') {
+            navigator.mediaSession.setPositionState(null);
+          }
           navigator.mediaSession.playbackState = 'none';
           navigator.mediaSession.metadata = null;
         } catch (e) {}
+      }
+    }
+
+    // ---- Android Smartwatch Notification Actions (Service Worker) ----
+    async function getActiveSWRegistration() {
+      if (!('serviceWorker' in navigator)) return null;
+      try {
+        let reg = await navigator.serviceWorker.getRegistration();
+        if (!reg && navigator.serviceWorker.ready) {
+          reg = await navigator.serviceWorker.ready;
+        }
+        return reg || null;
+      } catch (e) {
+        return null;
+      }
+    }
+
+    function refreshWatchNotifStatusUI() {
+      const el = document.getElementById('watch-notif-status');
+      if (!el) return;
+      if (!isSecureContextForMedia()) {
+        el.textContent = '⚠️ Powiadomienia na zegarek wymagają otwarcia aplikacji przez HTTPS (GitHub Pages).';
+        return;
+      }
+      if (!('Notification' in window) || !('serviceWorker' in navigator)) {
+        el.textContent = 'Twoja przeglądarka nie obsługuje powiadomień PWA z przyciskami akcji. Użyj Chrome na Androidzie.';
+        return;
+      }
+      const perm = Notification.permission;
+      if (perm === 'denied') {
+        el.textContent = '❌ Powiadomienia są zablokowane. Odblokuj je w Chrome: ikona przy adresie → Uprawnienia → Powiadomienia → Zezwól.';
+      } else if (perm === 'granted') {
+        el.textContent = settings.watchNotifEnabled
+          ? '✅ Aktywne! W trakcie treningu dostaniesz powiadomienie na telefon i zegarek z przyciskami (Koniec serii / +30 s / Pomiń). Spotify gra normalnie.'
+          : 'Zgoda jest przyznana — włącz przełącznik powyżej, aby otrzymywać sterowanie na zegarku.';
+      } else {
+        el.textContent = 'Włącz przełącznik lub kliknij „Wyślij test na zegarek”, aby zezwolić na powiadomienia. Działa z muzyką w tle (nie przerywa Spotify).';
+      }
+    }
+
+    async function onWatchNotifToggle() {
+      const chk = document.getElementById('s-watch-notif');
+      if (!chk) return;
+      if (chk.checked) {
+        if (!isSecureContextForMedia() || !('Notification' in window) || !('serviceWorker' in navigator)) {
+          chk.checked = false;
+          settings.watchNotifEnabled = false;
+          saveJSON(KEYS.SETTINGS, settings);
+          refreshWatchNotifStatusUI();
+          showToast('Powiadomienia wymagają HTTPS i Chrome');
+          return;
+        }
+        if (Notification.permission !== 'granted') {
+          try {
+            const perm = await Notification.requestPermission();
+            if (perm !== 'granted') {
+              chk.checked = false;
+              settings.watchNotifEnabled = false;
+              saveJSON(KEYS.SETTINGS, settings);
+              refreshWatchNotifStatusUI();
+              showToast('Nie udzielono zgody na powiadomienia');
+              return;
+            }
+          } catch (e) {
+            chk.checked = false;
+            settings.watchNotifEnabled = false;
+            saveJSON(KEYS.SETTINGS, settings);
+            refreshWatchNotifStatusUI();
+            return;
+          }
+        }
+        settings.watchNotifEnabled = true;
+        saveJSON(KEYS.SETTINGS, settings);
+        refreshWatchNotifStatusUI();
+        if (session) updateWatchNotification(false);
+        showToast('✅ Włączono powiadomienia na zegarek');
+      } else {
+        settings.watchNotifEnabled = false;
+        saveJSON(KEYS.SETTINGS, settings);
+        closeWatchNotification();
+        refreshWatchNotifStatusUI();
+        showToast('Wyłączono powiadomienia na zegarek');
+      }
+    }
+
+    function onMediaSessionToggle() {
+      const chk = document.getElementById('s-media-session');
+      settings.mediaSessionEnabled = !!(chk && chk.checked);
+      saveJSON(KEYS.SETTINGS, settings);
+      if (settings.mediaSessionEnabled) {
+        if (session) startMediaSessionIfEnabled();
+        showToast('Włączono pilot muzyczny (Media Session)');
+      } else {
+        stopMediaSession();
+        showToast('Wyłączono pilot muzyczny');
+      }
+    }
+
+    async function testWatchNotification() {
+      if (!isSecureContextForMedia() || !('Notification' in window) || !('serviceWorker' in navigator)) {
+        refreshWatchNotifStatusUI();
+        showToast('Wymagany HTTPS i Chrome na Androidzie');
+        return;
+      }
+      if (Notification.permission !== 'granted') {
+        try {
+          const perm = await Notification.requestPermission();
+          if (perm !== 'granted') {
+            refreshWatchNotifStatusUI();
+            showToast('Zablokowano powiadomienia');
+            return;
+          }
+        } catch (e) {
+          refreshWatchNotifStatusUI();
+          return;
+        }
+      }
+      const reg = await getActiveSWRegistration();
+      if (!reg || typeof reg.showNotification !== 'function') {
+        showToast('⚠️ Najpierw wgraj nowy sw.js i odśwież stronę');
+        return;
+      }
+      const endStr = new Date(Date.now() + 60000).toLocaleTimeString('pl-PL', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+      try {
+        await reg.showNotification('Przerwa do ' + endStr, {
+          body: 'Test zegarka • Pozostało 01:00\nDotknij przycisku poniżej, aby sprawdzić.',
+          icon: WATCH_ICON_URI,
+          badge: WATCH_BADGE_URI,
+          tag: 'interwal-test',
+          renotify: true,
+          silent: !settings.vibrate,
+          vibrate: settings.vibrate ? [100, 50, 100] : undefined,
+          actions: [
+            { action: 'test_add30', title: '+30 s' },
+            { action: 'test_next', title: '⏭ Pomiń' }
+          ]
+        });
+        refreshWatchNotifStatusUI();
+        showToast('📲 Wysłano powiadomienie testowe');
+      } catch (e) {
+        showToast('Nie udało się wysłać powiadomienia');
+      }
+    }
+
+    async function updateWatchNotification(alertUser = false) {
+      if (!settings.watchNotifEnabled || !session) return;
+      if (!('Notification' in window) || Notification.permission !== 'granted') return;
+      const reg = await getActiveSWRegistration();
+      if (!reg || typeof reg.showNotification !== 'function') return;
+
+      const step = session.steps[session.idx];
+      if (!step) return;
+      const nextStep = session.steps[session.idx + 1];
+      const endStr = (!session.paused && typeof session.stepDeadlineMs === 'number')
+        ? new Date(session.stepDeadlineMs).toLocaleTimeString('pl-PL', { hour: '2-digit', minute: '2-digit', second: '2-digit' })
+        : '';
+
+      let title = '';
+      let body = '';
+      let actions = [];
+
+      if (step.type === 'done') {
+        const dur = Math.max(1, Math.round((Date.now() - session.startedAt) / 1000));
+        const workLogs = (session.logs || []).filter(l => !l.warmup);
+        const pool = workLogs.length > 0 ? workLogs : (session.logs || []);
+        const vol = Math.round(pool.reduce((s, l) => s + (Number(l.reps) || 0) * (Number(l.weight) || 0), 0) * 10) / 10;
+        title = '🎉 Trening ukończony!';
+        body = `${session.planName}\nCzas: ${fmtTime(dur)} • Serie: ${pool.length} • Objętość: ${vol} kg`;
+      } else if (session.paused) {
+        title = `⏸ Pauza • ${step.exName || session.planName}`;
+        body = (step.type === 'rest' || step.type === 'exrest' || step.type === 'prep')
+          ? `Pozostało: ${fmtTime(session.remaining)}`
+          : formatShortWatchSet(step);
+        actions = [
+          { action: 'resume', title: '▶ Wznów' },
+          { action: 'next', title: '⏭ Dalej' }
+        ];
+      } else if (step.type === 'rest' || step.type === 'exrest') {
+        const kind = step.isTransition ? 'Zmiana' : 'Przerwa';
+        title = endStr ? `${kind} do ${endStr}` : `${kind} ${fmtTime(session.remaining)}`;
+        const nextShort = formatWatchNextShort(step, nextStep);
+        body = `Pozostało ${fmtTime(session.remaining)}${nextShort ? ' • Dalej: ' + nextShort : ''}`;
+        actions = [
+          { action: 'add30', title: '+30 s' },
+          { action: 'next', title: '⏭ Pomiń' }
+        ];
+      } else if (step.type === 'prep') {
+        title = endStr ? `Start o ${endStr}` : `Start za ${fmtTime(session.remaining)}`;
+        body = `${step.exName} (${formatShortWatchSet(step)})`;
+        actions = [
+          { action: 'next', title: '⏭ Start teraz' },
+          { action: 'pause', title: '⏸ Pauza' }
+        ];
+      } else {
+        const prefix = step.isWarmup ? '🔥 ' : '';
+        title = `${prefix}${step.exName}`;
+        const timeInfo = (step.mode === 'time' && endStr) ? ` • do ${endStr}` : '';
+        body = `${formatShortWatchSet(step)}${timeInfo}`;
+        actions = [
+          { action: 'next', title: step.mode === 'reps' ? '✓ Koniec serii' : '⏭ Pomiń' },
+          { action: 'pause', title: '⏸ Pauza' }
+        ];
+      }
+
+      const shouldBuzz = !!(alertUser && settings.vibrate);
+      try {
+        await reg.showNotification(title, {
+          body,
+          icon: WATCH_ICON_URI,
+          badge: WATCH_BADGE_URI,
+          tag: WATCH_NOTIF_TAG,
+          renotify: shouldBuzz,
+          silent: !shouldBuzz,
+          vibrate: shouldBuzz ? [100, 50, 100] : undefined,
+          actions
+        });
+      } catch (e) {}
+    }
+
+    async function closeWatchNotification() {
+      const reg = await getActiveSWRegistration();
+      if (!reg || typeof reg.getNotifications !== 'function') return;
+      try {
+        const list = await reg.getNotifications({ tag: WATCH_NOTIF_TAG });
+        list.forEach(n => n.close());
+      } catch (e) {}
+    }
+
+    function handleWatchActionMessage(action) {
+      if (action === 'test_add30' || action === 'test_next') {
+        showToast(action === 'test_add30' ? '✅ Zegarek: zadziałał przycisk +30 s!' : '✅ Zegarek: zadziałał przycisk Pomiń!');
+        return;
+      }
+      if (!session) return;
+      const step = session.steps[session.idx];
+      if (!step || step.type === 'done') return;
+
+      if (action === 'next') {
+        stepNext();
+      } else if (action === 'prev') {
+        stepPrev();
+      } else if (action === 'pause') {
+        if (!session.paused) togglePause();
+      } else if (action === 'resume') {
+        if (session.paused) togglePause();
+      } else if (action === 'add30') {
+        if (step.type === 'rest' || step.type === 'exrest') {
+          addRestTime(30);
+        } else {
+          updateWatchNotification(false);
+        }
       }
     }
 
@@ -4242,7 +4593,9 @@
       overlay.classList.remove('phase-prep', 'phase-work', 'phase-warmup', 'phase-rest', 'phase-exrest', 'phase-done');
       overlay.classList.add(step.type === 'work' && step.isWarmup ? 'phase-warmup' : ('phase-' + step.type));
 
+      session.stepDeadlineMs = null;
       startMediaSessionIfEnabled();
+      updateWatchNotification(false);
       updateHandsFreeForCurrentStep();
       tempoActiveThisStep = false;
       startOrUpdateTempoLoop();
@@ -4256,6 +4609,7 @@
     function discardSavedSession() {
       if (!confirm('Odrzucić zapisany, niedokończony trening?')) return;
       clearActiveSession();
+      closeWatchNotification();
       showToast('Odrzucono przerwany trening');
     }
 
@@ -4551,6 +4905,11 @@
       const step = session.steps[session.idx];
       session.remaining = step.duration;
       session.elapsedInStep = 0;
+      session.lastSpokenRem = -1;
+      const isCountdownNow = (step.type === 'prep' || step.type === 'rest' || step.type === 'exrest' || (step.type === 'work' && step.mode === 'time'));
+      session.stepDeadlineMs = (isCountdownNow && !session.paused && step.duration > 0)
+        ? (Date.now() + step.duration * 1000)
+        : null;
 
       const overlay = document.getElementById('timer-overlay');
       overlay.classList.remove('phase-prep', 'phase-work', 'phase-warmup', 'phase-rest', 'phase-exrest', 'phase-done');
@@ -4615,6 +4974,7 @@
       updateHandsFreeForCurrentStep();
       startOrUpdateTempoLoop();
       updateMediaSessionMetadata();
+      updateWatchNotification(true);
       renderTimerUI();
       if (step.type !== 'done') persistActiveSession();
     }
@@ -4632,10 +4992,15 @@
         return;
       }
 
-      session.remaining -= 1;
+      if (typeof session.stepDeadlineMs === 'number') {
+        session.remaining = Math.max(0, Math.ceil((session.stepDeadlineMs - Date.now()) / 1000));
+      } else {
+        session.remaining -= 1;
+      }
       session.elapsedInStep += 1;
 
-      if (session.remaining > 0 && session.remaining <= 5) {
+      if (session.remaining > 0 && session.remaining <= 5 && session.lastSpokenRem !== session.remaining) {
+        session.lastSpokenRem = session.remaining;
         if (session.remaining <= 3) beepCountdown();
         speakText(String(session.remaining));
       }
@@ -4662,11 +5027,15 @@
       const newRemaining = Math.max(1, Math.min(1800, session.remaining + delta));
       const actualDelta = newRemaining - session.remaining;
       session.remaining = newRemaining;
+      session.stepDeadlineMs = session.paused ? null : (Date.now() + newRemaining * 1000);
+      session.lastSpokenRem = -1;
       step.duration = Math.max(newRemaining, (step.duration || newRemaining) + actualDelta);
       if (!step.isTransition && session.activeLogIdx >= 0 && session.logs[session.activeLogIdx]) {
         session.logs[session.activeLogIdx].restSec = step.duration;
       }
       persistActiveSession();
+      updateMediaSessionMetadata();
+      updateWatchNotification(false);
       renderTimerUI();
       showToast(actualDelta >= 0 ? `Dodano +${actualDelta} s` : `Skrócono o ${Math.abs(actualDelta)} s`);
     }
@@ -4688,11 +5057,15 @@
       } else {
         const clamped = Math.max(5, Math.min(1800, val));
         session.remaining = clamped;
+        session.stepDeadlineMs = session.paused ? null : (Date.now() + clamped * 1000);
+        session.lastSpokenRem = -1;
         step.duration = clamped;
         if (!step.isTransition && session.activeLogIdx >= 0 && session.logs[session.activeLogIdx]) {
           session.logs[session.activeLogIdx].restSec = clamped;
         }
         persistActiveSession();
+        updateMediaSessionMetadata();
+        updateWatchNotification(false);
         renderTimerUI();
         showToast(`Ustawiono przerwę: ${fmtTime(clamped)}`);
       }
@@ -4726,10 +5099,16 @@
     function togglePause() {
       if (!session) return;
       session.paused = !session.paused;
+      const cur = session.steps[session.idx];
+      const isCountdown = cur && (cur.type === 'prep' || cur.type === 'rest' || cur.type === 'exrest' || (cur.type === 'work' && cur.mode === 'time'));
+      session.stepDeadlineMs = (!session.paused && isCountdown && session.remaining > 0)
+        ? (Date.now() + session.remaining * 1000)
+        : null;
       document.getElementById('t-pause-btn').textContent = session.paused ? '▶ Wznów' : '⏸ Pauza';
       updateHandsFreeForCurrentStep();
       startOrUpdateTempoLoop();
       updateMediaSessionMetadata();
+      updateWatchNotification(false);
       persistActiveSession();
     }
 
@@ -4888,6 +5267,7 @@
 
       closeSwapExerciseModal();
       updateMediaSessionMetadata();
+      updateWatchNotification(false);
       persistActiveSession();
       renderTimerUI();
       showToast(`⇄ Podmieniono na: ${newName}`);
@@ -5393,9 +5773,14 @@
       stopAllHandsFree();
       stopTempoLoop();
       stopMediaSession();
+      closeWatchNotification();
       releaseWakeLock();
       if ('speechSynthesis' in window) window.speechSynthesis.cancel();
       document.getElementById('timer-overlay').classList.remove('active');
+      ['plate-calc-modal', 'swap-ex-modal', 'jump-list-modal'].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.classList.remove('open');
+      });
       const wasSaved = session && session.savedToHistory;
       session = null;
       renderResumeBanner();
@@ -6256,7 +6641,9 @@
       document.getElementById('s-tempo-enabled').checked = !!settings.tempoEnabled;
       document.getElementById('s-ss-trans-val').textContent = (Number(settings.supersetTransitionSec) || 0) + ' s';
       document.getElementById('s-1rm-formula').value = settings.oneRmFormula || 'epley';
+      document.getElementById('s-watch-notif').checked = !!settings.watchNotifEnabled;
       document.getElementById('s-media-session').checked = !!settings.mediaSessionEnabled;
+      refreshWatchNotifStatusUI();
       document.getElementById('s-backup-days').value = String(settings.backupReminderDays ?? 14);
       updateLastBackupLabel();
       refreshHandsFreeSettingsUI();
@@ -7447,12 +7834,18 @@
         if (statusEl) statusEl.textContent = '⚠️ Tryb offline zadziała po wrzuceniu plików index.html i sw.js na GitHub Pages (HTTPS).';
         return;
       }
+      navigator.serviceWorker.addEventListener('message', (event) => {
+        if (event.data && event.data.type === 'WATCH_ACTION') {
+          handleWatchActionMessage(event.data.action || '');
+        }
+      });
       navigator.serviceWorker.register('./sw.js', { scope: './' })
         .then((reg) => {
           if (statusEl) {
             statusEl.textContent = '✅ Tryb offline aktywny — po pierwszym otwarciu aplikacja uruchomi się także bez internetu (nawet po zamknięciu przeglądarki).';
           }
           reg.update().catch(() => {});
+          refreshWatchNotifStatusUI();
         })
         .catch(() => {
           if (statusEl) {
@@ -7470,6 +7863,22 @@
     renderResumeBanner();
     renderBackupReminderBanner();
     initOfflineServiceWorker();
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible' && session && !session.paused) {
+        requestWakeLock();
+        const cur = session.steps[session.idx];
+        if (cur && cur.type !== 'done' && typeof session.stepDeadlineMs === 'number') {
+          session.remaining = Math.max(0, Math.ceil((session.stepDeadlineMs - Date.now()) / 1000));
+          if (session.remaining <= 0) {
+            enterStep(session.idx + 1);
+            return;
+          }
+          updateMediaSessionMetadata();
+          updateWatchNotification(false);
+          renderTimerUI();
+        }
+      }
+    });
   </script>
 </body>
 </html>
