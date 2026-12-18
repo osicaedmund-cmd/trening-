@@ -629,15 +629,15 @@
 
     .sets-col-headers {
       display: grid;
-      grid-template-columns: 1fr 1fr 1fr;
-      gap: 6px;
-      font-size: 0.62rem;
+      grid-template-columns: 1.15fr 0.85fr 0.95fr 0.95fr;
+      gap: 5px;
+      font-size: 0.58rem;
       font-weight: 700;
       color: var(--muted);
       text-transform: uppercase;
       text-align: center;
       margin-bottom: 6px;
-      padding: 0 6px;
+      padding: 0 4px;
     }
 
     .set-row-card {
@@ -733,8 +733,8 @@
 
     .set-row-inputs {
       display: grid;
-      grid-template-columns: 1fr 1fr 1fr;
-      gap: 6px;
+      grid-template-columns: 1.15fr 0.85fr 0.95fr 0.95fr;
+      gap: 5px;
       align-items: center;
     }
 
@@ -2336,6 +2336,34 @@
       </div>
 
       <div class="card">
+        <div class="card-title"><span>⌚ Smartwatch i sterowanie (Android)</span></div>
+        <div class="row">
+          <div class="label-group">
+            <span class="label-main">Powiadomienia na zegarek (zalecane)</span>
+            <span class="label-sub">Przyciski (Koniec serii / +30 s / Pomiń) bez przerywania muzyki</span>
+          </div>
+          <label class="switch">
+            <input type="checkbox" id="s-watch-notif" onchange="onWatchNotifToggle()" />
+            <span class="slider"></span>
+          </label>
+        </div>
+        <div class="btn-row" style="margin-top:8px;">
+          <button type="button" class="btn btn-blue btn-sm" onclick="testWatchNotification()">🧪 Wyślij test na zegarek</button>
+        </div>
+        <div class="status-box" id="watch-notif-status">Sprawdzanie powiadomień...</div>
+        <div class="row" style="margin-top:10px;padding-top:12px;border-top:1px solid var(--border);">
+          <div class="label-group">
+            <span class="label-main">Pilot muzyczny / słuchawki (Media Session)</span>
+            <span class="label-sub">Play/Pauza, Dalej/Wstecz oraz +15 s / −15 s przerwy (cichy dźwięk w tle; może wstrzymywać Spotify)</span>
+          </div>
+          <label class="switch">
+            <input type="checkbox" id="s-media-session" onchange="onMediaSessionToggle()" />
+            <span class="slider"></span>
+          </label>
+        </div>
+      </div>
+
+      <div class="card">
         <div class="card-title"><span>💾 Dane aplikacji (Kopia i Import)</span></div>
         <div class="muted" style="margin-bottom:8px;">Możesz zapisać lub udostępnić kopię wszystkich danych (JSON) — np. na Dysk Google albo w wiadomości do siebie.</div>
         <div class="row" style="padding-top:0;margin-bottom:10px;">
@@ -2643,6 +2671,7 @@
   <input type="file" id="import-plans-input" accept=".csv,.txt,text/csv" style="display:none;" onchange="handleImportPlansCSV(event)" />
   <video id="hf-video" playsinline muted style="display:none;"></video>
   <canvas id="hf-canvas" width="64" height="48" style="display:none;"></canvas>
+  <audio id="ms-audio" loop playsinline style="display:none;"></audio>
 
   <script>
     // ============================
@@ -2676,6 +2705,8 @@
       autoProgressionEnabled: true,
       tempoEnabled: false,
       supersetTransitionSec: 0,
+      watchNotifEnabled: false,
+      mediaSessionEnabled: false,
       backupReminderDays: 14,
       lastBackupAt: null
     };
@@ -2734,7 +2765,7 @@
     }
 
     let settings = Object.assign({}, DEFAULT_SETTINGS, loadJSON(KEYS.SETTINGS, DEFAULT_SETTINGS));
-    ['repCounterEnabled', 'repCounterCamera', 'repCounterSensitivity', 'repCounterCooldown', 'repCounterVoice', 'watchNotifEnabled', 'mediaSessionEnabled'].forEach(k => {
+    ['repCounterEnabled', 'repCounterCamera', 'repCounterSensitivity', 'repCounterCooldown', 'repCounterVoice'].forEach(k => {
       if (k in settings) delete settings[k];
     });
     saveJSON(KEYS.SETTINGS, settings);
@@ -2825,9 +2856,13 @@
             ? sc.repsRange
             : (sc && sc.reps !== undefined ? sc.reps : fallbackReps);
           const repInfo = parseRepTarget(repSource);
+          const doneRaw = (sc && sc.doneReps !== undefined && sc.doneReps !== null) ? String(sc.doneReps).trim() : '';
+          const parsedDone = doneRaw !== '' ? parseInt(doneRaw, 10) : NaN;
+          const doneReps = !isNaN(parsedDone) ? Math.max(0, parsedDone) : null;
           return {
-            reps: repInfo.defaultLog,
+            reps: doneReps !== null ? doneReps : repInfo.defaultLog,
             repsRange: repInfo.text,
+            doneReps,
             weight: Math.max(0, parseFloat(String(sc && sc.weight !== undefined ? sc.weight : 0).replace(',', '.')) || 0),
             rest: Math.max(5, isNaN(rRaw) ? fallbackRest : rRaw),
             warmup: !!(sc && sc.warmup)
@@ -2837,7 +2872,7 @@
         const count = Math.max(1, Math.min(30, parseInt(safe.sets, 10) || 1));
         const repInfo = parseRepTarget(fallbackReps);
         for (let s = 0; s < count; s++) {
-          setConfigs.push({ reps: repInfo.defaultLog, repsRange: repInfo.text, weight: fallbackWeight, rest: fallbackRest, warmup: false });
+          setConfigs.push({ reps: repInfo.defaultLog, repsRange: repInfo.text, doneReps: null, weight: fallbackWeight, rest: fallbackRest, warmup: false });
         }
       }
 
@@ -3658,7 +3693,7 @@
       }
       const lastWork = [...ex.setConfigs].reverse().find(sc => !sc.warmup);
       const ref = lastWork || ex.setConfigs[ex.setConfigs.length - 1] || { reps: 10, repsRange: '10', weight: 0, rest: 60 };
-      ex.setConfigs.push({ reps: ref.reps, repsRange: ref.repsRange || String(ref.reps || 10), weight: ref.weight, rest: ref.rest, warmup: false });
+      ex.setConfigs.push({ reps: ref.reps, repsRange: ref.repsRange || String(ref.reps || 10), doneReps: ref.doneReps ?? null, weight: ref.weight, rest: ref.rest, warmup: false });
       normalizeExercise(ex);
       renderEditorExercises();
     }
@@ -3737,7 +3772,7 @@
       const ref = firstWork || ex.setConfigs[0];
       ex.setConfigs = ex.setConfigs.map(sc => {
         if (firstWork && sc.warmup) return sc; // preserve warmup sets!
-        return { reps: ref.reps, repsRange: ref.repsRange || String(ref.reps || 0), weight: ref.weight, rest: ref.rest, warmup: sc.warmup };
+        return { reps: ref.reps, repsRange: ref.repsRange || String(ref.reps || 0), doneReps: ref.doneReps ?? null, weight: ref.weight, rest: ref.rest, warmup: sc.warmup };
       });
       normalizeExercise(ex);
       renderEditorExercises();
@@ -3766,16 +3801,21 @@
         const updatedSets = [];
         for (let s = 0; s < currentSets.length; s++) {
           const repsEl = document.getElementById(`ed-set-reps-${i}-${s}`);
+          const doneEl = document.getElementById(`ed-set-done-${i}-${s}`);
           const wtEl = document.getElementById(`ed-set-weight-${i}-${s}`);
           const restEl = document.getElementById(`ed-set-rest-${i}-${s}`);
           const rawReps = repsEl ? repsEl.value : (currentSets[s].repsRange || currentSets[s].reps || 0);
           const repInfo = parseRepTarget(rawReps);
+          const doneRaw = doneEl ? doneEl.value.trim() : (currentSets[s].doneReps !== null && currentSets[s].doneReps !== undefined ? String(currentSets[s].doneReps) : '');
+          const parsedDone = doneRaw !== '' ? parseInt(doneRaw, 10) : NaN;
+          const doneVal = !isNaN(parsedDone) ? Math.max(0, parsedDone) : null;
           const wRaw = wtEl ? wtEl.value.replace(',', '.').trim() : String(currentSets[s].weight || 0);
           const wVal = Math.max(0, parseFloat(wRaw) || 0);
           const restVal = restEl ? Math.max(5, parseInt(restEl.value, 10) || 60) : (currentSets[s].rest || 60);
           updatedSets.push({
-            reps: repInfo.defaultLog,
+            reps: doneVal !== null ? doneVal : repInfo.defaultLog,
             repsRange: repInfo.text,
+            doneReps: doneVal,
             weight: wVal,
             rest: restVal,
             warmup: !!currentSets[s].warmup
@@ -3807,7 +3847,8 @@
               </div>
             </div>
             <div class="set-row-inputs">
-              <input type="text" id="ed-set-reps-${i}-${s}" value="${escapeAttr(sc.repsRange)}" placeholder="np. 8-12" autocomplete="off" onfocus="this.select()" />
+              <input type="text" id="ed-set-reps-${i}-${s}" value="${escapeAttr(sc.repsRange)}" placeholder="8-12" autocomplete="off" onfocus="this.select()" />
+              <input type="number" id="ed-set-done-${i}-${s}" inputmode="numeric" value="${sc.doneReps !== null && sc.doneReps !== undefined ? sc.doneReps : ''}" placeholder="—" min="0" step="1" onfocus="this.select()" />
               <input type="number" id="ed-set-weight-${i}-${s}" inputmode="decimal" value="${sc.weight}" min="0" step="0.5" onfocus="this.select()" />
               <input type="number" id="ed-set-rest-${i}-${s}" inputmode="numeric" value="${sc.rest}" min="5" step="5" onfocus="this.select()" />
             </div>
@@ -3898,7 +3939,8 @@
               ${meta.totalWork > 1 ? `<button type="button" class="btn-copy-s1" onclick="copyFirstSetToAll(${i})">↻ Kopiuj z S1</button>` : ''}
             </div>
             <div class="sets-col-headers">
-              <span>Powt. / zakres</span>
+              <span>Zakres / cel</span>
+              <span>Wykonane</span>
               <span>Ciężar (kg)</span>
               <span>Przerwa (s)</span>
             </div>
@@ -3907,7 +3949,7 @@
               <button type="button" class="btn-add-warmup" onclick="addEditorWarmupSet(${i})">+ Rozgrzewka (R${meta.totalWarmup + 1})</button>
               <button type="button" class="btn-add-set" onclick="addEditorSet(${i})">+ Seria (S${meta.totalWork + 1})</button>
             </div>
-            <div class="sets-editor-note">ℹ️ Dotknij <strong>R1 / S1</strong>, aby przełączyć typ serii. W polu „Powt.” możesz wpisać jedną liczbę (np. <strong>5</strong>) albo zakres (np. <strong>8-12</strong>). Strzałki <strong>↑ ↓</strong> przesuwają serię. Ostatnia seria przed kolejnym ćwiczeniem używa czasu z pola „Po ćw. (s)”.</div>
+            <div class="sets-editor-note">ℹ️ Dotknij <strong>R1 / S1</strong>, aby przełączyć typ serii. <strong>Zakres / cel</strong> to plan (np. <strong>8-12</strong>), a <strong>Wykonane</strong> to faktyczna liczba powtórzeń z treningu (aktualizuje się też sama po ukończeniu treningu).</div>
           </div>
         </div>
         `;
@@ -3987,7 +4029,429 @@
     let tempoActiveThisStep = false;
     let tempoLastPhaseKey = '';
 
-    
+    const WATCH_ICON_URI = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAGAAAABgCAYAAADimHc4AAACAUlEQVR42u3dwW3DMBBE0b2khRSQAlJSuk1dDuCbgSCHgMuZ2f0GdJXoeZQtieSq6sDn4/vrsXEr1Wdr4HIQQhZBEKoQgiCFCAQoRCA4IQKBCREISohAQGIEh8a9fb63brYALr1jA8CvCAAIAZx+H7cAvCAAAAAAAIgAuC4XIxACAACwAQBAwpZ4pRMNMPHS0x5g032AFUB38LYP5bYF7wZRm8N3QKjt4asRanvwaogifC1CpYTvfjxrAGUQ7gi2ABPbIAFw+9Ju7am0L3tjHzcRyiH8k/t1aGMUwOn9pj3irqTerwToQqik3t8BoD4LKin8LgAlAgAbATr379z2doAbvUgNcBqhknp/N4DiLAAAAACuAXCMRoBbPcfhGCcRAAAg738GAPHdNgDNCAA0DLIDcLDR3QgAiKebRALcvoHpROBRhPAniWdBYgQAxDPgogFSEcaMiLkA/HeEi0F5AcK4QXm3s+Cv9ji0OW5i1ql2jZ2YlVZWYP3kXCXC6NnR7gjj1wc4rkZZtUCDJUos0mOR3u2RLKfjjl0p73AMakVQK2ImAuVqKFdDwaaVNeO2liuzq5q4rWDfE8CxgvqakpUJr68aXbQ1+f1hyeWKRwBM2HiLnkv4ABgAgCAOHwADABDE4YNgED4IBuGDYBA+CAbhg2AQPhAGwQNhEjwg5wP/AdiUKRr0fO6RAAAAAElFTkSuQmCC';
+    const WATCH_BADGE_URI = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEgAAABICAYAAABV7bNHAAABAklEQVR42u2a0RWAIAwD2X9p3EHTNo13/0LeiUiBcwAAAAC+c0UgCEEIQhCCEASrRxcy+LRq5p84WbcYxCSKukMgZ7uka0KEHLf2beRs6qtVTkq/JUET+24NWPHsuCRlsKrnRyUpA1W2MSKo6xc+nQtBE4KU7TlkOw5vqUtQiyQEDQzhrvYQhCAE7f+TdQtSr4ciBSnLjlhBqgp/pSC1pEhBSlHRghSS4koN5eQdWYspJVlseXQHUI2gtRtmX/pduaNYHebN3LN+Xzotj9Ub+8XZWJwch4AxZ/NuK21rSV1V/+o7QhVn75G3zLiniBwvSWcbiBkWddJAzF/WNAAAAAAAD0ix0ivCw/PZAAAAAElFTkSuQmCC';
+    const WATCH_NOTIF_TAG = 'interwal-active';
+
+    let silentWavUrl = null;
+    let mediaSessionBound = false;
+
+    function createSilentWavDataUri() {
+      if (silentWavUrl) return silentWavUrl;
+      const sampleRate = 8000;
+      const numSamples = sampleRate;
+      const buffer = new ArrayBuffer(44 + numSamples);
+      const view = new DataView(buffer);
+      const writeStr = (off, s) => { for (let i = 0; i < s.length; i++) view.setUint8(off + i, s.charCodeAt(i)); };
+      writeStr(0, 'RIFF');
+      view.setUint32(4, 36 + numSamples, true);
+      writeStr(8, 'WAVE');
+      writeStr(12, 'fmt ');
+      view.setUint32(16, 16, true);
+      view.setUint16(20, 1, true);
+      view.setUint16(22, 1, true);
+      view.setUint32(24, sampleRate, true);
+      view.setUint32(28, sampleRate, true);
+      view.setUint16(32, 1, true);
+      view.setUint16(34, 8, true);
+      writeStr(36, 'data');
+      view.setUint32(40, numSamples, true);
+      for (let i = 0; i < numSamples; i++) view.setUint8(44 + i, 128);
+      let bin = '';
+      const bytes = new Uint8Array(buffer);
+      for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+      silentWavUrl = 'data:audio/wav;base64,' + btoa(bin);
+      return silentWavUrl;
+    }
+
+    function formatShortWatchSet(step) {
+      if (!step) return '';
+      const lbl = step.setLabel || (step.isWarmup ? `R${step.setNum}` : `S${step.setNum}`);
+      const total = step.totalSets || '';
+      const rep = (step.repsRange && step.repsRange !== '0') ? ` • ${step.repsRange}` : '';
+      const wt = step.defaultWeight > 0 ? ` • ${step.defaultWeight} kg` : '';
+      return `${lbl}${total ? '/' + total : ''}${rep}${wt}`;
+    }
+
+    function formatWatchNextShort(step, nextStep) {
+      if (step && step.nextLabel) {
+        const s = String(step.nextLabel)
+          .replace(/^Następne ćwiczenie:\s*/i, '')
+          .replace(/^Superseria\s+[A-D](?:\s*\([^)]*\))?:\s*/i, '');
+        return s.length > 34 ? s.slice(0, 33) + '…' : s;
+      }
+      if (nextStep && nextStep.type === 'work') {
+        const lbl = nextStep.setLabel || (nextStep.isWarmup ? `R${nextStep.setNum}` : `S${nextStep.setNum}`);
+        return `${nextStep.exName} (${lbl})`;
+      }
+      return '';
+    }
+
+    function startMediaSessionIfEnabled() {
+      if (!settings.mediaSessionEnabled || !('mediaSession' in navigator)) return;
+      const audio = document.getElementById('ms-audio');
+      if (audio) {
+        if (!audio.src) audio.src = createSilentWavDataUri();
+        audio.volume = 0.01;
+        audio.play().catch(() => {});
+      }
+      if (!mediaSessionBound) {
+        try {
+          navigator.mediaSession.setActionHandler('play', () => {
+            if (session && session.paused) togglePause();
+          });
+          navigator.mediaSession.setActionHandler('pause', () => {
+            if (session && !session.paused) togglePause();
+          });
+          navigator.mediaSession.setActionHandler('stop', () => {
+            if (session && !session.paused) togglePause();
+          });
+          navigator.mediaSession.setActionHandler('nexttrack', () => {
+            if (session) stepNext();
+          });
+          navigator.mediaSession.setActionHandler('previoustrack', () => {
+            if (session) stepPrev();
+          });
+          navigator.mediaSession.setActionHandler('seekforward', (details) => {
+            if (!session) return;
+            const step = session.steps[session.idx];
+            if (step && (step.type === 'rest' || step.type === 'exrest')) {
+              const sec = (details && details.seekOffset) ? Math.min(60, Math.max(5, Math.round(details.seekOffset))) : 15;
+              addRestTime(sec);
+            }
+          });
+          navigator.mediaSession.setActionHandler('seekbackward', (details) => {
+            if (!session) return;
+            const step = session.steps[session.idx];
+            if (step && (step.type === 'rest' || step.type === 'exrest')) {
+              const sec = (details && details.seekOffset) ? Math.min(60, Math.max(5, Math.round(details.seekOffset))) : 15;
+              addRestTime(-sec);
+            }
+          });
+          mediaSessionBound = true;
+        } catch (e) {}
+      }
+      updateMediaSessionMetadata();
+    }
+
+    function updateMediaSessionMetadata() {
+      if (!settings.mediaSessionEnabled || !('mediaSession' in navigator) || !session) return;
+      const step = session.steps[session.idx];
+      if (!step) return;
+      const nextStep = session.steps[session.idx + 1];
+      try {
+        let title = step.exName || session.planName;
+        let artist = '';
+        if (step.type === 'rest' || step.type === 'exrest') {
+          title = `${step.isTransition ? 'Zmiana' : 'Przerwa'} ${fmtTime(session.remaining)}`;
+          const nextShort = formatWatchNextShort(step, nextStep);
+          artist = nextShort ? `Dalej: ${nextShort}` : 'Odpoczynek';
+        } else if (step.type === 'prep') {
+          title = `Start za ${fmtTime(session.remaining)}`;
+          artist = `${step.exName} (${formatShortWatchSet(step)})`;
+        } else if (step.type === 'done') {
+          title = 'Trening ukończony!';
+          artist = session.planName;
+        } else {
+          const prefix = step.isWarmup ? '🔥 ' : '';
+          title = `${prefix}${step.exName}`;
+          artist = formatShortWatchSet(step);
+        }
+        if (session.paused && step.type !== 'done') {
+          title = `⏸ ${title}`;
+        }
+
+        navigator.mediaSession.metadata = new MediaMetadata({
+          title,
+          artist,
+          album: 'Interwał',
+          artwork: [{ src: WATCH_ICON_URI, sizes: '96x96', type: 'image/png' }]
+        });
+        navigator.mediaSession.playbackState = session.paused ? 'paused' : 'playing';
+
+        if (typeof navigator.mediaSession.setPositionState === 'function') {
+          const isCountdown = (step.type === 'prep' || step.type === 'rest' || step.type === 'exrest' || (step.type === 'work' && step.mode === 'time'));
+          if (isCountdown && step.duration > 0) {
+            const dur = Math.max(1, Number(step.duration));
+            const pos = Math.max(0, Math.min(dur, dur - Math.max(0, Number(session.remaining) || 0)));
+            navigator.mediaSession.setPositionState({
+              duration: dur,
+              playbackRate: session.paused ? 0 : 1,
+              position: pos
+            });
+          } else {
+            navigator.mediaSession.setPositionState(null);
+          }
+        }
+      } catch (e) {}
+    }
+
+    function stopMediaSession() {
+      const audio = document.getElementById('ms-audio');
+      if (audio) {
+        try { audio.pause(); audio.currentTime = 0; } catch (e) {}
+      }
+      if ('mediaSession' in navigator) {
+        try {
+          if (typeof navigator.mediaSession.setPositionState === 'function') {
+            navigator.mediaSession.setPositionState(null);
+          }
+          navigator.mediaSession.playbackState = 'none';
+          navigator.mediaSession.metadata = null;
+        } catch (e) {}
+      }
+    }
+
+    // ---- Android Smartwatch Notification Actions (Service Worker) ----
+    async function getActiveSWRegistration() {
+      if (!('serviceWorker' in navigator)) return null;
+      try {
+        let reg = await navigator.serviceWorker.getRegistration();
+        if (!reg && navigator.serviceWorker.ready) {
+          reg = await navigator.serviceWorker.ready;
+        }
+        return reg || null;
+      } catch (e) {
+        return null;
+      }
+    }
+
+    function refreshWatchNotifStatusUI() {
+      const el = document.getElementById('watch-notif-status');
+      if (!el) return;
+      if (!isSecureContextForMedia()) {
+        el.textContent = '⚠️ Powiadomienia na zegarek wymagają otwarcia aplikacji przez HTTPS (GitHub Pages).';
+        return;
+      }
+      if (!('Notification' in window) || !('serviceWorker' in navigator)) {
+        el.textContent = 'Twoja przeglądarka nie obsługuje powiadomień PWA z przyciskami akcji. Użyj Chrome na Androidzie.';
+        return;
+      }
+      const perm = Notification.permission;
+      if (perm === 'denied') {
+        el.textContent = '❌ Powiadomienia są zablokowane. Odblokuj je w Chrome: ikona przy adresie → Uprawnienia → Powiadomienia → Zezwól.';
+      } else if (perm === 'granted') {
+        el.textContent = settings.watchNotifEnabled
+          ? '✅ Aktywne! W trakcie treningu dostaniesz powiadomienie na telefon i zegarek z przyciskami (Koniec serii / +30 s / Pomiń). Spotify gra normalnie.'
+          : 'Zgoda jest przyznana — włącz przełącznik powyżej, aby otrzymywać sterowanie na zegarku.';
+      } else {
+        el.textContent = 'Włącz przełącznik lub kliknij „Wyślij test na zegarek”, aby zezwolić na powiadomienia. Działa z muzyką w tle (nie przerywa Spotify).';
+      }
+    }
+
+    async function onWatchNotifToggle() {
+      const chk = document.getElementById('s-watch-notif');
+      if (!chk) return;
+      if (chk.checked) {
+        if (!isSecureContextForMedia() || !('Notification' in window) || !('serviceWorker' in navigator)) {
+          chk.checked = false;
+          settings.watchNotifEnabled = false;
+          saveJSON(KEYS.SETTINGS, settings);
+          refreshWatchNotifStatusUI();
+          showToast('Powiadomienia wymagają HTTPS i Chrome');
+          return;
+        }
+        if (Notification.permission !== 'granted') {
+          try {
+            const perm = await Notification.requestPermission();
+            if (perm !== 'granted') {
+              chk.checked = false;
+              settings.watchNotifEnabled = false;
+              saveJSON(KEYS.SETTINGS, settings);
+              refreshWatchNotifStatusUI();
+              showToast('Nie udzielono zgody na powiadomienia');
+              return;
+            }
+          } catch (e) {
+            chk.checked = false;
+            settings.watchNotifEnabled = false;
+            saveJSON(KEYS.SETTINGS, settings);
+            refreshWatchNotifStatusUI();
+            return;
+          }
+        }
+        settings.watchNotifEnabled = true;
+        saveJSON(KEYS.SETTINGS, settings);
+        refreshWatchNotifStatusUI();
+        if (session) updateWatchNotification(false);
+        showToast('✅ Włączono powiadomienia na zegarek');
+      } else {
+        settings.watchNotifEnabled = false;
+        saveJSON(KEYS.SETTINGS, settings);
+        closeWatchNotification();
+        refreshWatchNotifStatusUI();
+        showToast('Wyłączono powiadomienia na zegarek');
+      }
+    }
+
+    function onMediaSessionToggle() {
+      const chk = document.getElementById('s-media-session');
+      settings.mediaSessionEnabled = !!(chk && chk.checked);
+      saveJSON(KEYS.SETTINGS, settings);
+      if (settings.mediaSessionEnabled) {
+        if (session) startMediaSessionIfEnabled();
+        showToast('Włączono pilot muzyczny (Media Session)');
+      } else {
+        stopMediaSession();
+        showToast('Wyłączono pilot muzyczny');
+      }
+    }
+
+    async function testWatchNotification() {
+      if (!isSecureContextForMedia() || !('Notification' in window) || !('serviceWorker' in navigator)) {
+        refreshWatchNotifStatusUI();
+        showToast('Wymagany HTTPS i Chrome na Androidzie');
+        return;
+      }
+      if (Notification.permission !== 'granted') {
+        try {
+          const perm = await Notification.requestPermission();
+          if (perm !== 'granted') {
+            refreshWatchNotifStatusUI();
+            showToast('Zablokowano powiadomienia');
+            return;
+          }
+        } catch (e) {
+          refreshWatchNotifStatusUI();
+          return;
+        }
+      }
+      const reg = await getActiveSWRegistration();
+      if (!reg || typeof reg.showNotification !== 'function') {
+        showToast('⚠️ Najpierw wgraj nowy sw.js i odśwież stronę');
+        return;
+      }
+      const endStr = new Date(Date.now() + 60000).toLocaleTimeString('pl-PL', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+      try {
+        await reg.showNotification('Przerwa do ' + endStr, {
+          body: 'Test zegarka • Pozostało 01:00\nDotknij przycisku poniżej, aby sprawdzić.',
+          icon: WATCH_ICON_URI,
+          badge: WATCH_BADGE_URI,
+          tag: 'interwal-test',
+          renotify: true,
+          silent: !settings.vibrate,
+          vibrate: settings.vibrate ? [100, 50, 100] : undefined,
+          actions: [
+            { action: 'test_add30', title: '+30 s' },
+            { action: 'test_next', title: '⏭ Pomiń' }
+          ]
+        });
+        refreshWatchNotifStatusUI();
+        showToast('📲 Wysłano powiadomienie testowe');
+      } catch (e) {
+        showToast('Nie udało się wysłać powiadomienia');
+      }
+    }
+
+    async function updateWatchNotification(alertUser = false) {
+      if (!settings.watchNotifEnabled || !session) return;
+      if (!('Notification' in window) || Notification.permission !== 'granted') return;
+      const reg = await getActiveSWRegistration();
+      if (!reg || typeof reg.showNotification !== 'function') return;
+
+      const step = session.steps[session.idx];
+      if (!step) return;
+      const nextStep = session.steps[session.idx + 1];
+      const endStr = (!session.paused && typeof session.stepDeadlineMs === 'number')
+        ? new Date(session.stepDeadlineMs).toLocaleTimeString('pl-PL', { hour: '2-digit', minute: '2-digit', second: '2-digit' })
+        : '';
+
+      let title = '';
+      let body = '';
+      let actions = [];
+
+      if (step.type === 'done') {
+        const dur = Math.max(1, Math.round((Date.now() - session.startedAt) / 1000));
+        const workLogs = (session.logs || []).filter(l => !l.warmup);
+        const pool = workLogs.length > 0 ? workLogs : (session.logs || []);
+        const vol = Math.round(pool.reduce((s, l) => s + (Number(l.reps) || 0) * (Number(l.weight) || 0), 0) * 10) / 10;
+        title = '🎉 Trening ukończony!';
+        body = `${session.planName}\nCzas: ${fmtTime(dur)} • Serie: ${pool.length} • Objętość: ${vol} kg`;
+      } else if (session.paused) {
+        title = `⏸ Pauza • ${step.exName || session.planName}`;
+        body = (step.type === 'rest' || step.type === 'exrest' || step.type === 'prep')
+          ? `Pozostało: ${fmtTime(session.remaining)}`
+          : formatShortWatchSet(step);
+        actions = [
+          { action: 'resume', title: '▶ Wznów' },
+          { action: 'next', title: '⏭ Dalej' }
+        ];
+      } else if (step.type === 'rest' || step.type === 'exrest') {
+        const kind = step.isTransition ? 'Zmiana' : 'Przerwa';
+        title = endStr ? `${kind} do ${endStr}` : `${kind} ${fmtTime(session.remaining)}`;
+        const nextShort = formatWatchNextShort(step, nextStep);
+        body = `Pozostało ${fmtTime(session.remaining)}${nextShort ? ' • Dalej: ' + nextShort : ''}`;
+        actions = [
+          { action: 'add30', title: '+30 s' },
+          { action: 'next', title: '⏭ Pomiń' }
+        ];
+      } else if (step.type === 'prep') {
+        title = endStr ? `Start o ${endStr}` : `Start za ${fmtTime(session.remaining)}`;
+        body = `${step.exName} (${formatShortWatchSet(step)})`;
+        actions = [
+          { action: 'next', title: '⏭ Start teraz' },
+          { action: 'pause', title: '⏸ Pauza' }
+        ];
+      } else {
+        const prefix = step.isWarmup ? '🔥 ' : '';
+        title = `${prefix}${step.exName}`;
+        const timeInfo = (step.mode === 'time' && endStr) ? ` • do ${endStr}` : '';
+        body = `${formatShortWatchSet(step)}${timeInfo}`;
+        actions = [
+          { action: 'next', title: step.mode === 'reps' ? '✓ Koniec serii' : '⏭ Pomiń' },
+          { action: 'pause', title: '⏸ Pauza' }
+        ];
+      }
+
+      const shouldBuzz = !!(alertUser && settings.vibrate);
+      try {
+        await reg.showNotification(title, {
+          body,
+          icon: WATCH_ICON_URI,
+          badge: WATCH_BADGE_URI,
+          tag: WATCH_NOTIF_TAG,
+          renotify: shouldBuzz,
+          silent: !shouldBuzz,
+          vibrate: shouldBuzz ? [100, 50, 100] : undefined,
+          actions
+        });
+      } catch (e) {}
+    }
+
+    async function closeWatchNotification() {
+      const reg = await getActiveSWRegistration();
+      if (!reg || typeof reg.getNotifications !== 'function') return;
+      try {
+        const list = await reg.getNotifications({ tag: WATCH_NOTIF_TAG });
+        list.forEach(n => n.close());
+      } catch (e) {}
+    }
+
+    function handleWatchActionMessage(action) {
+      if (action === 'test_add30' || action === 'test_next') {
+        showToast(action === 'test_add30' ? '✅ Zegarek: zadziałał przycisk +30 s!' : '✅ Zegarek: zadziałał przycisk Pomiń!');
+        return;
+      }
+      if (!session) return;
+      const step = session.steps[session.idx];
+      if (!step || step.type === 'done') return;
+
+      if (action === 'next') {
+        stepNext();
+      } else if (action === 'prev') {
+        stepPrev();
+      } else if (action === 'pause') {
+        if (!session.paused) togglePause();
+      } else if (action === 'resume') {
+        if (session.paused) togglePause();
+      } else if (action === 'add30') {
+        if (step.type === 'rest' || step.type === 'exrest') {
+          addRestTime(30);
+        } else {
+          updateWatchNotification(false);
+        }
+      }
+    }
 
     function stopTempoLoop() {
       if (tempoTimer) {
@@ -4047,7 +4511,7 @@
         const key = `${info.repIdx}|${info.phase}`;
         if (key !== tempoLastPhaseKey) {
           tempoLastPhaseKey = key;
-          playTone(info.freq, 0.15, 'triangle', 0.7);
+          playTone(info.freq, 0.09, 'sine', 0.14);
         }
         if (ph) ph.textContent = `Powt. ${info.repIdx} • ${info.label}`;
         tempoElapsedSec += 0.25;
@@ -4141,6 +4605,8 @@
       overlay.classList.add(step.type === 'work' && step.isWarmup ? 'phase-warmup' : ('phase-' + step.type));
 
       session.stepDeadlineMs = null;
+      startMediaSessionIfEnabled();
+      updateWatchNotification(false);
       updateHandsFreeForCurrentStep();
       tempoActiveThisStep = false;
       startOrUpdateTempoLoop();
@@ -4154,6 +4620,7 @@
     function discardSavedSession() {
       if (!confirm('Odrzucić zapisany, niedokończony trening?')) return;
       clearActiveSession();
+      closeWatchNotification();
       showToast('Odrzucono przerwany trening');
     }
 
@@ -4181,7 +4648,7 @@
           tempo: ex.tempo || '',
           supersetGroup: ssTag,
           mode: ex.mode,
-          defaultReps: repInfo.defaultLog,
+          defaultReps: (setCfg.doneReps !== null && setCfg.doneReps !== undefined) ? setCfg.doneReps : repInfo.defaultLog,
           repsRange: repInfo.text,
           isRepRange: repInfo.isRange,
           defaultWeight: setCfg.weight || 0,
@@ -4397,6 +4864,7 @@
       if (settings.handsFreeMode === 'wave' || settings.handsFreeMode === 'motion') {
         initCameraForHandsFree(settings.handsFreeMode, false);
       }
+      startMediaSessionIfEnabled();
       enterStep(0);
       clearInterval(tickInterval);
       tickInterval = setInterval(onTimerTick, 1000);
@@ -4508,6 +4976,7 @@
       } else if (step.type === 'done') {
         clearInterval(tickInterval);
         stopTempoLoop();
+        stopMediaSession();
         beepWorkoutDone();
         speakText('Trening ukończony! Świetna robota!');
         finalizeWorkoutSession();
@@ -4515,6 +4984,8 @@
 
       updateHandsFreeForCurrentStep();
       startOrUpdateTempoLoop();
+      updateMediaSessionMetadata();
+      updateWatchNotification(true);
       renderTimerUI();
       if (step.type !== 'done') persistActiveSession();
     }
@@ -4548,7 +5019,8 @@
       if (session.remaining <= 0) {
         enterStep(session.idx + 1);
       } else {
-          renderTimerUI();
+        updateMediaSessionMetadata();
+        renderTimerUI();
         if (sessionSaveCounter % 4 === 0) persistActiveSession();
       }
     }
@@ -4573,6 +5045,8 @@
         session.logs[session.activeLogIdx].restSec = step.duration;
       }
       persistActiveSession();
+      updateMediaSessionMetadata();
+      updateWatchNotification(false);
       renderTimerUI();
       showToast(actualDelta >= 0 ? `Dodano +${actualDelta} s` : `Skrócono o ${Math.abs(actualDelta)} s`);
     }
@@ -4601,7 +5075,9 @@
           session.logs[session.activeLogIdx].restSec = clamped;
         }
         persistActiveSession();
-            renderTimerUI();
+        updateMediaSessionMetadata();
+        updateWatchNotification(false);
+        renderTimerUI();
         showToast(`Ustawiono przerwę: ${fmtTime(clamped)}`);
       }
       inp.value = '';
@@ -4642,6 +5118,8 @@
       document.getElementById('t-pause-btn').textContent = session.paused ? '▶ Wznów' : '⏸ Pauza';
       updateHandsFreeForCurrentStep();
       startOrUpdateTempoLoop();
+      updateMediaSessionMetadata();
+      updateWatchNotification(false);
       persistActiveSession();
     }
 
@@ -4799,6 +5277,8 @@
       }
 
       closeSwapExerciseModal();
+      updateMediaSessionMetadata();
+      updateWatchNotification(false);
       persistActiveSession();
       renderTimerUI();
       showToast(`⇄ Podmieniono na: ${newName}`);
@@ -5064,27 +5544,6 @@
       }, 1200);
     }
 
-    function syncLogEntryToSavedPlan(entry) {
-      if (!session || !entry || !session.planId || session.planId === 'quick') return;
-      const plan = workouts.find(w => w.id === session.planId);
-      if (!plan || !Array.isArray(plan.exercises)) return;
-      const targetName = String(entry.exercise || '').trim().toLowerCase();
-      const ex = plan.exercises.find(e => String(e.name || '').trim().toLowerCase() === targetName);
-      if (!ex) return;
-      normalizeExercise(ex);
-      const meta = getSetDisplayMeta(ex.setConfigs);
-      const sIdx = meta.items.findIndex(m => m.isWarmup === !!entry.warmup && m.num === entry.set);
-      if (sIdx < 0 || !ex.setConfigs[sIdx]) return;
-      const sc = ex.setConfigs[sIdx];
-      sc.reps = Math.max(0, Number(entry.reps) || 0);
-      if (!parseRepTarget(sc.repsRange).isRange) {
-        sc.repsRange = String(sc.reps);
-      }
-      sc.weight = Math.max(0, Number(entry.weight) || 0);
-      normalizeExercise(ex);
-      saveJSON(KEYS.WORKOUTS, workouts);
-    }
-
     function adjActiveLog(field, dir) {
       const editIdx = getCurrentEditLogIdx();
       if (!session || editIdx < 0) return;
@@ -5099,7 +5558,6 @@
         const wtInput = document.getElementById('t-log-weight');
         if (wtInput) wtInput.value = entry.weight;
       }
-      syncLogEntryToSavedPlan(entry);
       flashLogSavedBadge();
       persistActiveSession();
       renderTimerUI();
@@ -5136,7 +5594,6 @@
         }
       }
 
-      syncLogEntryToSavedPlan(entry);
       flashLogSavedBadge();
       const pillsEl = document.getElementById('t-log-set-pills');
       if (pillsEl && pillsEl.style.display !== 'none' && session.logs.length > 1) {
@@ -5283,6 +5740,31 @@
 
       historyData.unshift(record);
       saveJSON(KEYS.HISTORY, historyData);
+      if (session.planId && session.planId !== 'quick') {
+        const savedPlan = workouts.find(w => w.id === session.planId);
+        if (savedPlan && Array.isArray(savedPlan.exercises)) {
+          let planTouched = false;
+          savedPlan.exercises.forEach(rawEx => {
+            const ex = normalizeExercise(rawEx);
+            const meta = getSetDisplayMeta(ex.setConfigs);
+            const exNameLow = ex.name.trim().toLowerCase();
+            ex.setConfigs.forEach((sc, sIdx) => {
+              const m = meta.items[sIdx];
+              const match = (session.logs || []).find(
+                l => l.exercise.trim().toLowerCase() === exNameLow &&
+                     l.set === m.num &&
+                     !!l.warmup === !!m.isWarmup
+              );
+              if (match) {
+                sc.doneReps = Math.max(0, Number(match.reps) || 0);
+                sc.reps = sc.doneReps;
+                planTouched = true;
+              }
+            });
+          });
+          if (planTouched) saveJSON(KEYS.WORKOUTS, workouts);
+        }
+      }
       clearActiveSession();
 
       pendingProgressions = computeProgressionProposals(session.planId, session.logs);
@@ -5294,6 +5776,7 @@
       document.getElementById('t-tempo-bar').style.display = 'none';
       stopAllHandsFree();
       stopTempoLoop();
+      stopMediaSession();
       document.getElementById('t-hf-badge').style.display = 'none';
       document.getElementById('t-finish-set-btn').style.display = 'none';
       const _rb = document.getElementById('t-rest-controls-box'); if (_rb) _rb.style.display = 'none';
@@ -5325,6 +5808,8 @@
       clearInterval(tickInterval);
       stopAllHandsFree();
       stopTempoLoop();
+      stopMediaSession();
+      closeWatchNotification();
       releaseWakeLock();
       if ('speechSynthesis' in window) window.speechSynthesis.cancel();
       document.getElementById('timer-overlay').classList.remove('active');
@@ -5335,7 +5820,6 @@
       const wasSaved = session && session.savedToHistory;
       session = null;
       renderResumeBanner();
-      renderWorkoutsList();
       if (wasSaved) switchTab('tab-history');
     }
 
@@ -5485,7 +5969,6 @@
       const editIdx = getCurrentEditLogIdx();
       if (session && editIdx >= 0 && session.logs[editIdx]) {
         session.logs[editIdx].weight = target;
-        syncLogEntryToSavedPlan(session.logs[editIdx]);
         const wtInput = document.getElementById('t-log-weight');
         if (wtInput) wtInput.value = target;
         persistActiveSession();
@@ -6194,6 +6677,9 @@
       document.getElementById('s-tempo-enabled').checked = !!settings.tempoEnabled;
       document.getElementById('s-ss-trans-val').textContent = (Number(settings.supersetTransitionSec) || 0) + ' s';
       document.getElementById('s-1rm-formula').value = settings.oneRmFormula || 'epley';
+      document.getElementById('s-watch-notif').checked = !!settings.watchNotifEnabled;
+      document.getElementById('s-media-session').checked = !!settings.mediaSessionEnabled;
+      refreshWatchNotifStatusUI();
       document.getElementById('s-backup-days').value = String(settings.backupReminderDays ?? 14);
       updateLastBackupLabel();
       refreshHandsFreeSettingsUI();
@@ -6228,6 +6714,7 @@
       settings.autoProgressionEnabled = document.getElementById('s-auto-prog').checked;
       settings.tempoEnabled = document.getElementById('s-tempo-enabled').checked;
       settings.oneRmFormula = document.getElementById('s-1rm-formula').value || 'epley';
+      settings.mediaSessionEnabled = document.getElementById('s-media-session').checked;
       settings.backupReminderDays = parseInt(document.getElementById('s-backup-days').value, 10);
       if (isNaN(settings.backupReminderDays)) settings.backupReminderDays = 14;
       document.getElementById('s-rate-label').textContent = settings.rate.toFixed(2) + 'x';
@@ -7108,6 +7595,7 @@
         const iSetNum = col(['seria', 'nrserii', 'numerserii', 'set', 'setnum']);
         const iSetCount = col(['serie', 'liczbaserii', 'iloscserii', 'sets', 'setcount']);
         const iReps = col(['powtorzenia', 'powt', 'celpowt', 'reps', 'powtorzen', 'ilepowt']);
+        const iDoneReps = col(['wykonanepowt', 'wykonane', 'donereps', 'zrobione']);
         const iWeight = col(['ciezar', 'ciezarkg', 'waga', 'wagakg', 'kg', 'weight', 'obciazenie']);
         const iRest = col(['przerwa', 'przerwas', 'odpoczynek', 'odpoczyneks', 'rest', 'restsec', 'czasprzerwy']);
         const iAfter = col(['pocw', 'pocwiczeniu', 'pocwiczenius', 'przerwapocw', 'afterrest', 'after']);
@@ -7158,6 +7646,9 @@
             ['rozgrzewka', 'rozgrz', 'warmup', 'r'].includes(modeRaw.trim());
           const repSource = iReps >= 0 ? cols[iReps] : '10';
           const repInfo = parseRepTarget(String(repSource || '').trim() || '10');
+          const doneRawCsv = iDoneReps >= 0 ? String(cols[iDoneReps] || '').trim() : '';
+          const parsedDoneCsv = doneRawCsv !== '' ? parseInt(doneRawCsv, 10) : NaN;
+          const doneReps = !isNaN(parsedDoneCsv) ? Math.max(0, parsedDoneCsv) : null;
           const weight = Math.max(0, parseNumFlex(iWeight >= 0 ? cols[iWeight] : 0, 0));
           const restRaw = iRest >= 0 ? cols[iRest] : '';
           const rest = Math.max(5, parseDurationSec(restRaw, 60));
@@ -7172,7 +7663,7 @@
 
           rawRows.push({
             planGroup, dayLabel, workoutName, dateRaw,
-            exName, mode, setNum, setCount, reps: repInfo.defaultLog, repsRange: repInfo.text,
+            exName, mode, setNum, setCount, reps: doneReps !== null ? doneReps : repInfo.defaultLog, repsRange: repInfo.text, doneReps,
             weight, rest, afterRest, hasAfter, work, warmup: isWarmup,
             supersetGroup, tempo, note
           });
@@ -7241,12 +7732,13 @@
           if (r.note && !ex.note) ex.note = r.note;
           if (iSetCount >= 0 && iSetNum < 0) {
             for (let k = 0; k < r.setCount; k++) {
-              ex.setConfigs.push({ reps: r.reps, repsRange: r.repsRange, weight: r.weight, rest: r.rest, warmup: r.warmup });
+              ex.setConfigs.push({ reps: r.reps, repsRange: r.repsRange, doneReps: r.doneReps, weight: r.weight, rest: r.rest, warmup: r.warmup });
             }
           } else {
             ex.setConfigs.push({
               reps: r.reps,
               repsRange: r.repsRange,
+              doneReps: r.doneReps,
               weight: r.weight,
               rest: r.rest,
               warmup: r.warmup
@@ -7312,7 +7804,7 @@
     function exportPlansCSV() {
       if (!workouts.length) return showToast('Brak planów do eksportu');
       const esc = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
-      const lines = ['Plan;Dzien;Trening;Cwiczenie;Tryb;Typ_serii;Seria;Powtorzenia;Ciezar_kg;Przerwa_s;Po_cw_s;Praca_s;Superseria;Tempo;Notatka'];
+      const lines = ['Plan;Dzien;Trening;Cwiczenie;Tryb;Typ_serii;Seria;Powtorzenia;Wykonane_powt;Ciezar_kg;Przerwa_s;Po_cw_s;Praca_s;Superseria;Tempo;Notatka'];
       workouts.forEach(rawPlan => {
         const plan = normalizePlan(Object.assign({}, rawPlan));
         plan.exercises.forEach(rawEx => {
@@ -7330,6 +7822,7 @@
               m.isWarmup ? 'rozgrzewka' : 'robocza',
               m.label,
               esc(sc.repsRange),
+              sc.doneReps !== null && sc.doneReps !== undefined ? sc.doneReps : '',
               String(sc.weight).replace('.', ','),
               sc.rest,
               ex.afterRest,
@@ -7346,14 +7839,14 @@
 
     function downloadPlansCSVTemplate() {
       const lines = [
-        'Plan;Dzien;Trening;Cwiczenie;Tryb;Typ_serii;Seria;Powtorzenia;Ciezar_kg;Przerwa_s;Po_cw_s;Praca_s;Superseria;Tempo;Notatka',
-        'Góra / Dół;Trening A;Góra;Wyciskanie na ławce;powt;rozgrzewka;R1;10-12;40;60;180;;;3-1-1-0;Ławka na 3. otworze',
-        'Góra / Dół;Trening A;Góra;Wyciskanie na ławce;powt;robocza;S1;5-8;80;120;180;;;3-1-1-0;Ławka na 3. otworze',
-        'Góra / Dół;Trening A;Góra;Wyciskanie na ławce;powt;robocza;S2;5-8;80;120;180;;;3-1-1-0;Ławka na 3. otworze',
-        'Góra / Dół;Trening A;Góra;Biceps - sztanga;powt;robocza;S1;10-12;30;90;0;;A;;Plecy o ścianę',
-        'Góra / Dół;Trening A;Góra;Triceps - poręcze;powt;robocza;S1;10-12;10;90;0;;A;;',
-        'Góra / Dół;Trening B;Dół;Przysiady;powt;rozgrzewka;R1;8-10;60;90;180;;;3-1-1-0;',
-        'Góra / Dół;Trening B;Dół;Przysiady;powt;robocza;S1;6-8;100;180;180;;;3-1-1-0;'
+        'Plan;Dzien;Trening;Cwiczenie;Tryb;Typ_serii;Seria;Powtorzenia;Wykonane_powt;Ciezar_kg;Przerwa_s;Po_cw_s;Praca_s;Superseria;Tempo;Notatka',
+        'Góra / Dół;Trening A;Góra;Wyciskanie na ławce;powt;rozgrzewka;R1;10-12;12;40;60;180;;;3-1-1-0;Ławka na 3. otworze',
+        'Góra / Dół;Trening A;Góra;Wyciskanie na ławce;powt;robocza;S1;5-8;6;80;120;180;;;3-1-1-0;Ławka na 3. otworze',
+        'Góra / Dół;Trening A;Góra;Wyciskanie na ławce;powt;robocza;S2;5-8;6;80;120;180;;;3-1-1-0;Ławka na 3. otworze',
+        'Góra / Dół;Trening A;Góra;Biceps - sztanga;powt;robocza;S1;10-12;10;30;90;0;;A;;Plecy o ścianę',
+        'Góra / Dół;Trening A;Góra;Triceps - poręcze;powt;robocza;S1;10-12;10;10;90;0;;A;;',
+        'Góra / Dół;Trening B;Dół;Przysiady;powt;rozgrzewka;R1;8-10;10;60;90;180;;;3-1-1-0;',
+        'Góra / Dół;Trening B;Dół;Przysiady;powt;robocza;S1;6-8;7;100;180;180;;;3-1-1-0;'
       ];
       downloadBlob('\uFEFF' + lines.join('\n'), 'szablon_planu_treningowego.csv', 'text/csv;charset=utf-8;');
     }
@@ -7383,13 +7876,19 @@
         if (statusEl) statusEl.textContent = '⚠️ Tryb offline zadziała po wrzuceniu plików index.html i sw.js na GitHub Pages (HTTPS).';
         return;
       }
+      navigator.serviceWorker.addEventListener('message', (event) => {
+        if (event.data && event.data.type === 'WATCH_ACTION') {
+          handleWatchActionMessage(event.data.action || '');
+        }
+      });
       navigator.serviceWorker.register('./sw.js', { scope: './' })
         .then((reg) => {
           if (statusEl) {
             statusEl.textContent = '✅ Tryb offline aktywny — po pierwszym otwarciu aplikacja uruchomi się także bez internetu (nawet po zamknięciu przeglądarki).';
           }
           reg.update().catch(() => {});
-            })
+          refreshWatchNotifStatusUI();
+        })
         .catch(() => {
           if (statusEl) {
             statusEl.textContent = '⚠️ Brak pliku sw.js obok index.html — wgraj oba pliki do repozytorium GitHub, aby włączyć pełny tryb offline.';
@@ -7416,7 +7915,9 @@
             enterStep(session.idx + 1);
             return;
           }
-                  renderTimerUI();
+          updateMediaSessionMetadata();
+          updateWatchNotification(false);
+          renderTimerUI();
         }
       }
     });
