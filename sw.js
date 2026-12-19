@@ -1,4 +1,4 @@
-const CACHE_NAME = 'interwal-offline-v12';
+const CACHE_NAME = 'interwal-offline-v13';
 const OFFLINE_ASSETS = [
   './',
   './index.html'
@@ -22,28 +22,6 @@ self.addEventListener('activate', (event) => {
     )
   );
   self.clients.claim();
-});
-
-self.addEventListener('notificationclick', (event) => {
-  const action = event.action || '';
-  event.notification.close();
-
-  event.waitUntil(
-    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clientList) => {
-      if (clientList.length > 0) {
-        const target = clientList.find((c) => c.focused) || clientList[0];
-        target.postMessage({ type: 'WATCH_ACTION', action });
-        if (!action) {
-          return target.focus();
-        }
-        return Promise.resolve();
-      }
-      if (!action) {
-        return self.clients.openWindow('./index.html');
-      }
-      return Promise.resolve();
-    })
-  );
 });
 
 self.addEventListener('fetch', (event) => {
