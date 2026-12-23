@@ -843,7 +843,7 @@
       height: 100%;
       background: rgba(0, 0, 0, 0.22);
       transform-origin: bottom;
-      transition: transform 0.25s linear;
+      will-change: transform;
       pointer-events: none;
       z-index: 0;
     }
@@ -1013,6 +1013,23 @@
       background: #f59e0b;
       border-color: #f59e0b;
       color: #451a03;
+    }
+
+    .log-set-pill.next-up-pill {
+      border: 2px solid transparent;
+      background:
+        linear-gradient(rgba(15, 23, 42, 0.94), rgba(15, 23, 42, 0.94)) padding-box,
+        conic-gradient(from 0deg, #4ade80 calc(var(--rest-pct, 0) * 1%), rgba(255, 255, 255, 0.22) 0) border-box;
+      color: #bbf7d0;
+      font-weight: 800;
+      padding: 3px 10px;
+    }
+
+    .log-set-pill.next-up-pill.warmup {
+      background:
+        linear-gradient(rgba(30, 20, 10, 0.94), rgba(30, 20, 10, 0.94)) padding-box,
+        conic-gradient(from 0deg, #fbbf24 calc(var(--rest-pct, 0) * 1%), rgba(251, 191, 36, 0.25) 0) border-box;
+      color: #fde68a;
     }
 
     .log-grid {
@@ -4051,6 +4068,93 @@
     let session = null;
     let tickInterval = null;
     let sessionSaveCounter = 0;
+    let smoothProgressRaf = null;
+
+    function getStepProgressFraction() {
+      if (!session) return 0;
+      const step = session.steps[session.idx];
+      if (!step || step.type === 'done' || !(step.duration > 0)) return 0;
+      let remExact = Math.max(0, Number(session.remaining) || 0);
+      if (!session.paused && typeof session.stepDeadlineMs === 'number') {
+        remExact = Math.max(0, (session.stepDeadlineMs - Date.now()) / 1000);
+      }
+      return Math.max(0, Math.min(1, 1 - remExact / step.duration));
+    }
+
+    function updateSmoothProgressVisuals() {
+      const progress = getStepProgressFraction();
+      const bg = document.getElementById('timer-progress-bg');
+      if (bg) bg.style.transform = `scaleY(${progress.toFixed(4)})`;
+      const nextPill = document.getElementById('t-next-set-pill');
+      if (nextPill) nextPill.style.setProperty('--rest-pct', (progress * 100).toFixed(2));
+    }
+
+    function stopSmoothProgressLoop() {
+      if (smoothProgressRaf !== null) {
+        cancelAnimationFrame(smoothProgressRaf);
+        smoothProgressRaf = null;
+      }
+    }
+
+    function startOrUpdateSmoothProgressLoop() {
+      stopSmoothProgressLoop();
+      updateSmoothProgressVisuals();
+      if (!session || session.paused) return;
+      const step = session.steps[session.idx];
+      if (!step || step.type === 'done' || !(step.duration > 0)) return;
+      const frame = () => {
+        if (!session || session.paused) {
+          smoothProgressRaf = null;
+          return;
+        }
+        const cur = session.steps[session.idx];
+        if (!cur || cur.type === 'done' || !(cur.duration > 0)) {
+          smoothProgressRaf = null;
+          return;
+        }
+        updateSmoothProgressVisuals();
+        smoothProgressRaf = requestAnimationFrame(frame);
+      };
+      smoothProgressRaf = requestAnimationFrame(frame);
+    }
+
+    function buildRestSetPillsHtml(step, editIdx) {
+      if (!session || session.activeLogIdx < 0 || !session.logs[session.activeLogIdx]) return '';
+      const activeEx = session.logs[session.activeLogIdx].exercise;
+      const sameExEntries = session.logs
+        .map((l, idx) => ({ l, idx }))
+        .filter(item => item.l.exercise === activeEx);
+      const listToShow = sameExEntries.length > 0 ? sameExEntries : session.logs.map((l, idx) => ({ l, idx }));
+      let htmlOut = listToShow.map(({ l, idx }) => {
+        const pLbl = l.setLabel || (l.warmup ? `R${l.set}` : `S${l.set}`);
+        return `<button type="button" class="log-set-pill ${l.warmup ? 'warmup' : ''} ${idx === editIdx ? 'active' : ''}" onclick="selectRestEditLog(${idx})">${escapeHtml(pLbl)}: ${l.reps} powt.</button>`;
+      }).join('');
+
+      const nextStep = session.steps[session.idx + 1];
+      if (nextStep && nextStep.type === 'work') {
+        const nextLbl = nextStep.setLabel || (nextStep.isWarmup ? `R${nextStep.setNum}` : `S${nextStep.setNum}`);
+        let nextInfo = '';
+        if (nextStep.repsRange && nextStep.repsRange !== '0') nextInfo = `: ${nextStep.repsRange} powt.`;
+        else if (nextStep.defaultReps > 0) nextInfo = `: ${nextStep.defaultReps} powt.`;
+        else if (nextStep.mode === 'time') nextInfo = `: ${fmtTime(nextStep.duration)}`;
+        const pct = (getStepProgressFraction() * 100).toFixed(2);
+        htmlOut += `<button type="button" id="t-next-set-pill" class="log-set-pill next-up-pill ${nextStep.isWarmup ? 'warmup' : ''}" style="--rest-pct:${pct};" title="Następna seria (dotknij, aby przejść teraz)" onclick="stepNext()">⏭ ${escapeHtml(nextLbl)}${escapeHtml(nextInfo)}</button>`;
+      }
+      return htmlOut;
+    }
+
+    function scrollActiveSetPillIntoView(smooth = true) {
+      const pillsEl = document.getElementById('t-log-set-pills');
+      if (!pillsEl || pillsEl.style.display === 'none') return;
+      const activePill = pillsEl.querySelector('.log-set-pill.active');
+      const nextPill = document.getElementById('t-next-set-pill');
+      const behavior = smooth ? 'smooth' : 'auto';
+      if (activePill && nextPill && activePill.nextElementSibling === nextPill) {
+        pillsEl.scrollTo({ left: pillsEl.scrollWidth, behavior });
+      } else if (activePill && typeof activePill.scrollIntoView === 'function') {
+        activePill.scrollIntoView({ behavior, inline: 'center', block: 'nearest' });
+      }
+    }
 
     let tempoTimer = null;
     let tempoElapsedSec = 0;
@@ -4584,6 +4688,7 @@
       updateHandsFreeForCurrentStep();
       startOrUpdateTempoLoop();
       renderTimerUI();
+      startOrUpdateSmoothProgressLoop();
       if (step.type !== 'done') persistActiveSession();
     }
 
@@ -4642,6 +4747,7 @@
       }
       persistActiveSession();
       renderTimerUI();
+      updateSmoothProgressVisuals();
       showToast(actualDelta >= 0 ? `Dodano +${actualDelta} s` : `Skrócono o ${Math.abs(actualDelta)} s`);
     }
 
@@ -4670,6 +4776,7 @@
         }
         persistActiveSession();
         renderTimerUI();
+        updateSmoothProgressVisuals();
         showToast(`Ustawiono przerwę: ${fmtTime(clamped)}`);
       }
       inp.value = '';
@@ -4710,6 +4817,7 @@
       document.getElementById('t-pause-btn').textContent = session.paused ? '▶ Wznów' : '⏸ Pauza';
       updateHandsFreeForCurrentStep();
       startOrUpdateTempoLoop();
+      startOrUpdateSmoothProgressLoop();
       persistActiveSession();
     }
 
@@ -5069,13 +5177,7 @@
         nextEl.textContent = '';
       }
 
-      const bg = document.getElementById('timer-progress-bg');
-      if (step.duration > 0 && step.type !== 'done') {
-        const ratio = Math.max(0, Math.min(1, session.remaining / step.duration));
-        bg.style.transform = `scaleY(${1 - ratio})`;
-      } else {
-        bg.style.transform = 'scaleY(0)';
-      }
+      updateSmoothProgressVisuals();
 
       document.getElementById('t-finish-set-btn').style.display =
         (step.type === 'work' && step.mode === 'reps') ? 'block' : 'none';
@@ -5110,19 +5212,15 @@
           ? `✏️ Edytuj ${entryLbl}${warmTag}${rangeHint}: ${entry.exercise}`
           : `Zapisz ${entryLbl}${warmTag}${rangeHint}: ${entry.exercise}`;
 
-        if (isRestPhase && session.logs.length > 1) {
-          const sameExEntries = session.logs
-            .map((l, idx) => ({ l, idx }))
-            .filter(item => item.l.exercise === session.logs[session.activeLogIdx].exercise);
-          const listToShow = sameExEntries.length > 1 ? sameExEntries : session.logs.map((l, idx) => ({ l, idx }));
-          const pillsHtml = listToShow.map(({ l, idx }) => {
-            const pLbl = l.setLabel || (l.warmup ? `R${l.set}` : `S${l.set}`);
-            return `<button type="button" class="log-set-pill ${l.warmup ? 'warmup' : ''} ${idx === editIdx ? 'active' : ''}" onclick="selectRestEditLog(${idx})">${pLbl}: ${l.reps} powt.</button>`;
-          }).join('');
+        const hasNextWork = !!(session.steps[session.idx + 1] && session.steps[session.idx + 1].type === 'work');
+        if (isRestPhase && (session.logs.length > 1 || hasNextWork)) {
+          const pillsHtml = buildRestSetPillsHtml(step, editIdx);
           pillsEl.style.display = 'flex';
-          if (pillsEl.dataset.lastHtml !== pillsHtml) {
+          const pillKey = pillsHtml.replace(/--rest-pct:[0-9.]+;/g, '');
+          if (pillsEl.dataset.lastHtml !== pillKey) {
             pillsEl.innerHTML = pillsHtml;
-            pillsEl.dataset.lastHtml = pillsHtml;
+            pillsEl.dataset.lastHtml = pillKey;
+            requestAnimationFrame(() => scrollActiveSetPillIntoView(true));
           }
         } else {
           pillsEl.style.display = 'none';
@@ -5242,17 +5340,10 @@
 
       flashLogSavedBadge();
       const pillsEl = document.getElementById('t-log-set-pills');
-      if (pillsEl && pillsEl.style.display !== 'none' && session.logs.length > 1) {
-        const sameExEntries = session.logs
-          .map((l, idx) => ({ l, idx }))
-          .filter(item => item.l.exercise === session.logs[session.activeLogIdx].exercise);
-        const listToShow = sameExEntries.length > 1 ? sameExEntries : session.logs.map((l, idx) => ({ l, idx }));
-        const pillsHtml = listToShow.map(({ l, idx }) => {
-          const pLbl = l.setLabel || (l.warmup ? `R${l.set}` : `S${l.set}`);
-          return `<button type="button" class="log-set-pill ${l.warmup ? 'warmup' : ''} ${idx === editIdx ? 'active' : ''}" onclick="selectRestEditLog(${idx})">${pLbl}: ${l.reps} powt.</button>`;
-        }).join('');
+      if (pillsEl && pillsEl.style.display !== 'none') {
+        const pillsHtml = buildRestSetPillsHtml(session.steps[session.idx], editIdx);
         pillsEl.innerHTML = pillsHtml;
-        pillsEl.dataset.lastHtml = pillsHtml;
+        pillsEl.dataset.lastHtml = pillsHtml.replace(/--rest-pct:[0-9.]+;/g, '');
       }
       if (finalize) persistActiveSession();
     }
@@ -5422,6 +5513,7 @@
       document.getElementById('t-tempo-bar').style.display = 'none';
       stopAllHandsFree();
       stopTempoLoop();
+      stopSmoothProgressLoop();
       document.getElementById('t-hf-badge').style.display = 'none';
       document.getElementById('t-finish-set-btn').style.display = 'none';
       const _rb = document.getElementById('t-rest-controls-box'); if (_rb) _rb.style.display = 'none';
@@ -5453,6 +5545,7 @@
       clearInterval(tickInterval);
       stopAllHandsFree();
       stopTempoLoop();
+      stopSmoothProgressLoop();
       releaseWakeLock();
       if ('speechSynthesis' in window) window.speechSynthesis.cancel();
       document.getElementById('timer-overlay').classList.remove('active');
@@ -7549,6 +7642,7 @@
             return;
           }
           renderTimerUI();
+          startOrUpdateSmoothProgressLoop();
         }
       }
     });
